@@ -35,6 +35,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # 显式只安装 platform-tools，避免默认安装已被 Google 移除的旧版 tools 包
+          packages: 'platform-tools'
 
       - name: Install build tools
         shell: bash
