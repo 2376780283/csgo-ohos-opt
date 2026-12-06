@@ -43,9 +43,9 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang make ninja-build pkg-config rsync autoconf automake libtool curl perl python3-venv libunwind-dev glslang-tools
+          sudo apt-get install -y clang make ninja-build pkg-config rsync autoconf automake libtool curl perl python3-venv libunwind-dev glslang-tools gperf
           python3 -m venv "$RUNNER_TEMP/android-tools"
-          "$RUNNER_TEMP/android-tools/bin/pip" install 'meson==1.5.2' 'cmake==3.31.6'
+          "$RUNNER_TEMP/android-tools/bin/pip" install 'meson==1.5.2' 'cmake==3.31.6' 'packaging==24.2'
           echo "$RUNNER_TEMP/android-tools/bin" >> "$GITHUB_PATH"
           sdkmanager 'ndk;28.2.13676358' 'platforms;android-36' 'build-tools;36.1.0' 'platform-tools'
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"

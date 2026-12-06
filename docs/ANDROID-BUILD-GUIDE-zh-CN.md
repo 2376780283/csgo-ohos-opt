@@ -78,7 +78,7 @@ python3 scripts/android-dependency-cache.py verify
 
 CI 使用 Ubuntu 24.04 x86_64、官方 NDK r28c，恢复仓库依赖后重建宿主 protoc 2.5.0，执行脚本检查、触控/HUD 的 ASan/UBSan 宿主测试及 Android ARM64 测试交叉编译，再运行完整 `build`（含 APK 验证）。runner 没有 ARM64 Android 设备，Android 可执行文件仅交叉编译，设备测试需本地执行。
 
-成功时上传各配置的 APK，失败时也尝试上传诊断日志和测试程序。所有 Actions artifacts 设置 `retention-days: 1`，由 GitHub 在保留期到期后清理。源码仓库中的依赖快照不受 artifact 保留期影响。首次远端运行曾因 protobuf configure 的 Termux 绝对解释器路径失败；现已修正源码并用显式 Bash 配置宿主 protoc，配置/编译日志也随诊断上传。当前已知完整构建阻塞仍会使 CI 如实失败。
+成功时上传各配置的 APK，失败时也尝试上传诊断日志和测试程序。所有 Actions artifacts 设置 `retention-days: 1`，由 GitHub 在保留期到期后清理。源码仓库中的依赖快照不受 artifact 保留期影响。首次远端运行曾因 protobuf configure 的 Termux 绝对解释器路径失败；现已修正源码并用显式 Bash 配置宿主 protoc，配置/编译日志也随诊断上传。后续 CI 已通过 protoc 和移动端宿主测试，依次暴露 DXVK 缺 glslangValidator、GLib 缺 Python packaging；workflow 已补 glslang-tools、packaging 和 Fontconfig 所需的宿主 gperf。客户端所需 bzip2_client.a 已接入 engine-deps，使用仓库源码和 NDK 构建。当前已知完整构建阻塞仍会使 CI 如实失败。
 
 ## 验证与设备
 

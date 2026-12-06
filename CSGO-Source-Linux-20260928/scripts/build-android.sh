@@ -223,6 +223,16 @@ PY
     done
     "$ndk_bin/llvm-ar" crs "$pngout/libpng.a" "$out/png-obj/"*.o
 
+    # Client downloads use the bundled bzip2 codec. Keep target objects separate
+    # from desktop builds and publish the archive expected by the client VPC.
+    local bzip="$repo_dir/src/utils/bzip2"
+    mkdir -p "$out/bzip2-obj" "$repo_dir/src/lib/common/androidarm64"
+    for f in blocksort bzlib compress crctable decompress huffman randtable; do
+        "$cc" -O2 -g -fPIC -fsigned-char -fno-strict-aliasing -I"$bzip" \
+            -c "$bzip/$f.c" -o "$out/bzip2-obj/$f.o"
+    done
+    "$ndk_bin/llvm-ar" crs "$repo_dir/src/lib/common/androidarm64/bzip2_client.a" "$out/bzip2-obj/"*.o
+
     # Preserve the Parsifal callback ABI; Expat supplies the XML parser.
     local parsifal="$repo_dir/src/thirdparty/libparsifal-0.8.3" libcommon="$repo_dir/src/lib/common/androidarm64"
     mkdir -p "$libcommon" "$out/parsifal-obj"
