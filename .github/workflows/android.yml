@@ -1,0 +1,121 @@
+name: Android debug and release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Android ARM64 (${{ matrix.config }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [debug, release]
+    env:
+      BUILD_CONFIG: ${{ matrix.config }}
+      BUILD_JOBS: '2'
+      ANDROID_NDK_HOST_TAG: linux-x86_64
+      SOURCE_DIR: CSGO-Source-Linux-20260928
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang make ninja-build pkg-config rsync autoconf automake libtool curl perl python3-venv libunwind-dev
+          python3 -m venv "$RUNNER_TEMP/android-tools"
+          "$RUNNER_TEMP/android-tools/bin/pip" install 'meson==1.5.2' 'cmake==3.31.6'
+          echo "$RUNNER_TEMP/android-tools/bin" >> "$GITHUB_PATH"
+          sdkmanager 'ndk;28.2.13676358' 'platforms;android-36' 'build-tools;36.1.0' 'platform-tools'
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Verify and restore repository dependencies
+        shell: bash
+        run: |
+          python3 scripts/android-dependency-cache.py verify
+          python3 scripts/android-dependency-cache.py restore
+
+      - name: Build host protoc 2.5.0
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/protobuf-source" "$RUNNER_TEMP/protobuf-build"
+          rsync -a --exclude='Makefile' --exclude='config.status' --exclude='config.log' \
+            --exclude='*.o' --exclude='*.lo' --exclude='*.la' --exclude='.libs' \
+            --exclude='.deps' --exclude='protoc' \
+            "$SOURCE_DIR/src/thirdparty/protobuf-2.5.0/" "$RUNNER_TEMP/protobuf-source/"
+          cd "$RUNNER_TEMP/protobuf-build"
+          CXXFLAGS='-O2 -std=c++11' "$RUNNER_TEMP/protobuf-source/configure" --disable-shared --enable-static
+          make -C src -j2 protoc
+          ./src/protoc --version
+          echo "PROTOC=$RUNNER_TEMP/protobuf-build/src/protoc" >> "$GITHUB_ENV"
+
+      - name: Test scripts and mobile models
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$SOURCE_DIR/runtime/android/ci-tests"
+          bash -n "$SOURCE_DIR/scripts/build-android.sh"
+          bash -n "$SOURCE_DIR/scripts/build-android-text-deps.sh"
+          python3 -m py_compile scripts/android-dependency-cache.py scripts/fetch-ohos-dependency-sources.py "$SOURCE_DIR/scripts/android-build-tools.py"
+          node --check "$SOURCE_DIR/android/app/src/main/assets/mobile_ui/menu.js"
+          for model in touch hud; do
+            includes=(-I"$SOURCE_DIR/src/public" -I"$SOURCE_DIR/src/game/client/cstrike15")
+            clang++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
+              "${includes[@]}" "$SOURCE_DIR/android/tests/mobile_${model}_test.cpp" \
+              -o "$SOURCE_DIR/runtime/android/ci-tests/$model-host"
+            "$SOURCE_DIR/runtime/android/ci-tests/$model-host"
+            "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/$ANDROID_NDK_HOST_TAG/bin/aarch64-linux-android30-clang++" \
+              -std=c++17 -O2 -static-libstdc++ -Wl,-z,max-page-size=16384 \
+              "${includes[@]}" "$SOURCE_DIR/android/tests/mobile_${model}_test.cpp" \
+              -o "$SOURCE_DIR/runtime/android/ci-tests/$model-android"
+          done
+
+      - name: Build and verify Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$SOURCE_DIR/runtime/android/ci-logs"
+          bash "$SOURCE_DIR/scripts/build-android.sh" build 2>&1 \
+            | tee "$SOURCE_DIR/runtime/android/ci-logs/build-${BUILD_CONFIG}.log"
+
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64-${{ matrix.config }}-apk
+          path: CSGO-Source-Linux-20260928/runtime/android/${{ matrix.config }}/csgo-android-${{ matrix.config }}.apk
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload diagnostics and test executables
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64-${{ matrix.config }}-diagnostics
+          retention-days: 1
+          if-no-files-found: warn
+          path: |
+            CSGO-Source-Linux-20260928/runtime/android/ci-logs/
+            CSGO-Source-Linux-20260928/runtime/android/ci-tests/
+            CSGO-Source-Linux-20260928/runtime/android/${{ matrix.config }}/**/*.json
+            CSGO-Source-Linux-20260928/runtime/android/${{ matrix.config }}/**/*.log
+            CSGO-Source-Linux-20260928/runtime/android/**/meson-logs/meson-log.txt
+            CSGO-Source-Linux-20260928/runtime/android/**/CMakeFiles/CMakeConfigureLog.yaml

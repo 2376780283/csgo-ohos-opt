@@ -3,7 +3,9 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 root=$(dirname "$repo")
 : "${ANDROID_NDK_ROOT:?Set ANDROID_NDK_ROOT}"
-ndk_bin="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-arm64/bin"
+ndk_host=${ANDROID_NDK_HOST_TAG:-linux-$(uname -m)}
+[[ $ndk_host != linux-aarch64 ]] || ndk_host=linux-arm64
+ndk_bin="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/$ndk_host/bin"
 work="$repo/runtime/android/text-deps"
 prefix="$repo/runtime/android/install"
 jobs=${BUILD_JOBS:-2}

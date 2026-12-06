@@ -16,7 +16,10 @@ jobs=${BUILD_JOBS:-6}
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || { echo 'BUILD_JOBS must be positive.' >&2; exit 2; }
 ndk=${ANDROID_NDK_ROOT:-/home/deck/Code/Toolchains/android-ndk}
 sdk=${ANDROID_SDK_ROOT:-/home/deck/Code/Toolchains/android-sdk}
-ndk_bin="$ndk/toolchains/llvm/prebuilt/linux-arm64/bin"
+ndk_host=${ANDROID_NDK_HOST_TAG:-linux-$(uname -m)}
+[[ $ndk_host != linux-aarch64 ]] || ndk_host=linux-arm64
+export ANDROID_NDK_HOST_TAG="$ndk_host"
+ndk_bin="$ndk/toolchains/llvm/prebuilt/$ndk_host/bin"
 build_tools="$sdk/build-tools/36.1.0"
 android_jar="$sdk/platforms/android-36/android.jar"
 out="$repo_dir/runtime/android"
@@ -96,7 +99,7 @@ PY
 
 build_native() {
     local host_dir sysroot
-    host_dir=$(dirname "$ndk_bin")          # .../prebuilt/linux-arm64
+    host_dir=$(dirname "$ndk_bin")
     sysroot="$host_dir/sysroot"
     [[ -f "$sysroot/usr/include/android/api-level.h" ]] \
         || die "NDK sysroot missing android/api-level.h: $sysroot"

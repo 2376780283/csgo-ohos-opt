@@ -8,7 +8,7 @@
 
 ## 工具与环境
 
-安装 bash、Python 3.12+、Clang、make、CMake、Ninja、Meson、pkg-config、Git、curl、rsync、Perl、Java，以及 SDK / NDK。Termux 宿主 VPC 另需 `libiconv` 和 `libandroid-glob`。NDK 必须包含可在当前宿主运行的 `linux-arm64/bin`；官方 x86_64 NDK 不能直接替代。
+安装 bash、Python 3.12+、Clang、make、CMake、Ninja、Meson、pkg-config、Git、curl、rsync、Perl、Java，以及 SDK / NDK。Termux 宿主 VPC 另需 `libiconv` 和 `libandroid-glob`。NDK 必须包含可在当前宿主运行的工具：Termux ARM64 使用 `linux-arm64/bin`，GitHub Ubuntu 使用官方 `linux-x86_64/bin`。脚本按宿主自动选择，也可设置 `ANDROID_NDK_HOST_TAG`。
 
 ```bash
 export ANDROID_NDK_ROOT="$HOME/toolchains/ndk/android-ndk-r28c"
@@ -71,6 +71,14 @@ python3 scripts/android-dependency-cache.py verify
 导出只收录完成的 `.tar.gz`，校验固定来源哈希，忽略 `.download`。每份快照记录目标路径、字节数和 SHA-256。已完成 Git 输入包含 `.git`，用于恢复固定提交、子模块及补丁状态。不要在下载或安装期间导出。
 
 源码下载器 `scripts/fetch-ohos-dependency-sources.py` 同时服务 Android 和 OHOS，支持 `--only`。依赖快照不要放进 `src/` 或复制到多个文档目录；补丁放 `android/patches/`，来源与版本在清单中维护。
+
+## GitHub Actions 手动构建
+
+工作流 `.github/workflows/android.yml` 仅由 `workflow_dispatch` 触发。在 GitHub Actions 中选择 **Android debug and release → Run workflow**，会分别运行 debug / release，互不因对方失败而取消。
+
+CI 使用 Ubuntu 24.04 x86_64、官方 NDK r28c，恢复仓库依赖后重建宿主 protoc 2.5.0，执行脚本检查、触控/HUD 的 ASan/UBSan 宿主测试及 Android ARM64 测试交叉编译，再运行完整 `build`（含 APK 验证）。runner 没有 ARM64 Android 设备，Android 可执行文件仅交叉编译，设备测试需本地执行。
+
+成功时上传各配置的 APK，失败时也尝试上传诊断日志和测试程序。所有 Actions artifacts 设置 `retention-days: 1`，由 GitHub 在保留期到期后清理。源码仓库中的依赖快照不受 artifact 保留期影响。首次远端运行尚未验收；当前已知完整构建阻塞会使 CI 如实失败。
 
 ## 验证与设备
 

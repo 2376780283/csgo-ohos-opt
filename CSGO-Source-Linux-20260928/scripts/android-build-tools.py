@@ -122,9 +122,13 @@ def stage(config, ndk):
         if record["libraries"].get(path.name) != sha(path):
             raise RuntimeError(f"Engine module changed outside the recorded build: {path}")
     prefix = OUT / "install/lib"
-    runtime = ndk / "toolchains/llvm/prebuilt/linux-arm64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+    host = os.environ.get("ANDROID_NDK_HOST_TAG", "linux-" + os.uname().machine)
+    if host == "linux-aarch64":
+        host = "linux-arm64"
+    toolchain = ndk / "toolchains/llvm/prebuilt" / host
+    runtime = toolchain / "sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
     roots += [variant / "build/libcsgo_android.so", prefix / "libSDL3.so", prefix / "libdxvk_d3d9.so", runtime]
-    readelf = ndk / "toolchains/llvm/prebuilt/linux-arm64/bin/llvm-readelf"
+    readelf = toolchain / "bin/llvm-readelf"
     search = [prefix, ROOT / "src/lib/common/androidarm64"]
     selected = {path.name: path for path in roots}
     pending = list(selected)
