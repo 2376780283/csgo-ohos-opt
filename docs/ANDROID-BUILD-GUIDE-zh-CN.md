@@ -54,7 +54,7 @@ bash CSGO-Source-Linux-20260928/scripts/build-android.sh native
 ## 当前未完成项
 
 - 缓存不包含尚未下载完成的 OpenSSL、Cairo、GVDB、proxy-libintl 等输入；完整缺项需结合缓存清单与固定来源脚本判断。主引擎依赖的 mbedTLS / curl / JPEG / Steam Audio 也未全部完成并归档。
-- Panorama 尚引用 `v8_typeinfo_stub`，当前缺少经验证的生成方案，不能据旧记录声称已解决。
+- Android Panorama 已改用 V8 默认 ArrayBuffer allocator，移除 `v8_typeinfo_stub`；相关 uiengine.o 编译通过，完整链接和运行待验证。
 - V8 4 KiB 对齐阻止最终 16 KiB 验包；应重建匹配版本库并验证 ABI。
 - 本轮 `make -k` 曾因未安装 FreeType 失败；安装后 VGUI 目标单独重试通过。完整构建随后为整理工作暂停，需重新运行完整 engine 获取成功凭据。
 - 本轮记录不包含 Android 设备启动、地图、输入、音频或渲染验收。
@@ -78,7 +78,7 @@ python3 scripts/android-dependency-cache.py verify
 
 CI 使用 Ubuntu 24.04 x86_64、官方 NDK r28c，恢复仓库依赖后重建宿主 protoc 2.5.0，执行脚本检查、触控/HUD 的 ASan/UBSan 宿主测试及 Android ARM64 测试交叉编译，再运行完整 `build`（含 APK 验证）。runner 没有 ARM64 Android 设备，Android 可执行文件仅交叉编译，设备测试需本地执行。
 
-成功时上传各配置的 APK，失败时也尝试上传诊断日志和测试程序。所有 Actions artifacts 设置 `retention-days: 1`，由 GitHub 在保留期到期后清理。源码仓库中的依赖快照不受 artifact 保留期影响。首次远端运行尚未验收；当前已知完整构建阻塞会使 CI 如实失败。
+成功时上传各配置的 APK，失败时也尝试上传诊断日志和测试程序。所有 Actions artifacts 设置 `retention-days: 1`，由 GitHub 在保留期到期后清理。源码仓库中的依赖快照不受 artifact 保留期影响。首次远端运行曾因 protobuf configure 的 Termux 绝对解释器路径失败；现已修正源码并用显式 Bash 配置宿主 protoc，配置/编译日志也随诊断上传。当前已知完整构建阻塞仍会使 CI 如实失败。
 
 ## 验证与设备
 

@@ -62,12 +62,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/protobuf-source" "$RUNNER_TEMP/protobuf-build"
           rsync -a --exclude='Makefile' --exclude='config.status' --exclude='config.log' \
+            --exclude='libtool' --exclude='config.h' --exclude='stamp-h1' \
             --exclude='*.o' --exclude='*.lo' --exclude='*.la' --exclude='.libs' \
             --exclude='.deps' --exclude='protoc' \
             "$SOURCE_DIR/src/thirdparty/protobuf-2.5.0/" "$RUNNER_TEMP/protobuf-source/"
           cd "$RUNNER_TEMP/protobuf-build"
-          CXXFLAGS='-O2 -std=c++11' "$RUNNER_TEMP/protobuf-source/configure" --disable-shared --enable-static
-          make -C src -j2 protoc
+          export CONFIG_SHELL="$(command -v bash)"
+          CXXFLAGS='-O2 -std=c++11' bash "$RUNNER_TEMP/protobuf-source/configure" --disable-shared --enable-static \
+            2>&1 | tee "$RUNNER_TEMP/protobuf-build/configure-output.log"
+          make -C src -j2 SHELL="$CONFIG_SHELL" protoc \
+            2>&1 | tee "$RUNNER_TEMP/protobuf-build/build-output.log"
           ./src/protoc --version
           echo "PROTOC=$RUNNER_TEMP/protobuf-build/src/protoc" >> "$GITHUB_ENV"
 
@@ -116,6 +120,7 @@ jobs:
           retention-days: 1
           if-no-files-found: warn
           path: |
+            ${{ runner.temp }}/protobuf-build/*.log
             CSGO-Source-Linux-20260928/runtime/android/ci-logs/
             CSGO-Source-Linux-20260928/runtime/android/ci-tests/
             CSGO-Source-Linux-20260928/runtime/android/${{ matrix.config }}/**/*.json

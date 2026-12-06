@@ -258,6 +258,7 @@ struct JSGenericCallback_t
 typedef CUtlVector< JSGenericCallback_t* > VecJSGenericCallbackPtr_t;
 
 
+#if !defined( ANDROID )
 class V8ArrayBufferAllocator : public v8::ArrayBuffer::Allocator
 {
 public:
@@ -269,6 +270,8 @@ public:
 	virtual void* AllocateUninitialized( size_t length ) { return malloc( length ); }
 	virtual void Free( void* data, size_t ) { free( data ); }
 };
+
+#endif
 
 class CJSAsyncWebRequest;
 
@@ -989,7 +992,9 @@ protected:
 
 	uint64 m_ulFramesTimeWentBackward;
 
+#if !defined( ANDROID )
 	static V8ArrayBufferAllocator s_V8ArrayBufferAllocator;
+#endif
 	bool m_bDoV8GarbageCollect;
 	double m_flLastV8IncrementalGC;
 	v8::Isolate * m_pV8Isolate;

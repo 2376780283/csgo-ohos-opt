@@ -196,7 +196,9 @@ PY
         -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DCURL_CA_PATH=/system/etc/security/cacerts
     cmake --build "$out/curl-build" --parallel "$jobs"
     cmake --install "$out/curl-build"
-    checkout_dependency "$jpeg" https://github.com/libjpeg-turbo/libjpeg-turbo.git af9c1c268520a29adf98cad5138dafe612b3d318
+    # Reuse checksum-pinned archives shared with the text dependency builder.
+    python3 "$repo_dir/../scripts/fetch-ohos-dependency-sources.py" "$out/text-deps" --only libjpeg-turbo freetype
+    jpeg="$out/text-deps/src/libjpeg-turbo"
     # Source's public jpeglib headers use the JPEG 8 ABI, including struct sizes.
     cmake -S "$jpeg" -B "$out/jpeg-build" "${cmake_args[@]}" \
         -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_TURBOJPEG=OFF -DWITH_JPEG8=ON
@@ -204,8 +206,7 @@ PY
     cp -p "$out/jpeg-build/libjpeg.a" "$prefix/lib/libjpeg.a"
     mkdir -p "$repo_dir/src/lib/common/androidarm64/$config"
     cp -p "$out/jpeg-build/libjpeg.a" "$repo_dir/src/lib/common/androidarm64/$config/jpeglib_client.a"
-    local freetype="$out/deps/freetype"
-    checkout_dependency "$freetype" https://gitlab.freedesktop.org/freetype/freetype.git 0a0221a1347e2f1e07c395263540026e9a0aa7c7
+    local freetype="$out/text-deps/src/freetype"
     # VGUI rasterizes TrueType/OpenType only; optional codecs stay out of the dependency set.
     cmake -S "$freetype" -B "$out/freetype-build" "${cmake_args[@]}" -DBUILD_SHARED_LIBS=ON \
         -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON \

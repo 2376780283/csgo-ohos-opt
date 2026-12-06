@@ -1038,7 +1038,9 @@ void CUIEngine::CancelAsyncJSONWebAPIRequest( uint32 requestID )
 bool CUIEngine::QueuedMsgSort( const CUIEngine::QueuedEvent_t &lhs, const CUIEngine::QueuedEvent_t &rhs, void *pCtx ) { return lhs < rhs; }
 
 
+#if !defined( ANDROID )
 V8ArrayBufferAllocator CUIEngine::s_V8ArrayBufferAllocator;
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -1616,7 +1618,14 @@ CUIEngine::CUIEngine()  :
 	
 #if defined( SOURCE2_PANORAMA )
 	
+#if defined( ANDROID )
+	// Construct inside V8: the Android prebuilt has no exported Allocator RTTI.
+	// Keep process lifetime, matching the original static allocator.
+	static v8::ArrayBuffer::Allocator *allocator = v8::ArrayBuffer::Allocator::NewDefaultAllocator();
+	createParams.array_buffer_allocator = allocator;
+#else
 	createParams.array_buffer_allocator = &s_V8ArrayBufferAllocator;
+#endif
 	v8::ResourceConstraints &resConstraints = createParams.constraints;
 
 	// Pretend that we're a medium-memory machine to keep v8's

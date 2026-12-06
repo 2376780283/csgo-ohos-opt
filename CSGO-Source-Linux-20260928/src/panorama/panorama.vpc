@@ -98,7 +98,7 @@ $Configuration
 		$SystemFrameworks				"$BASE;Cocoa;SystemConfiguration;OpenGL;IOKit;DiskArbitration;Security;Carbon;AGL"
 			$SystemLibraries                "z;iconv;" [$OSXALL]
                 $SystemLibraries				"SDL3;Xtst;Xfixes;Xrandr;Xext;X11" [$LINUXAll]
-                $SystemLibraries				"SDL3;expat;cairo;z;v8_typeinfo_stub;crypto" [$ANDROIDALL]
+                $SystemLibraries				"SDL3;expat;cairo;z;crypto" [$ANDROIDALL]
 		$GCC_ExtraLinkerFlags                      "-L../lib/common/androidarm64 -L../../runtime/android/install/lib" [$ANDROIDALL]
 
 		// Due to vpxmt.lib we currently can't enable /safeseh in this project.

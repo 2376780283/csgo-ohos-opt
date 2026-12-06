@@ -132,7 +132,18 @@ def main():
         archive = root / 'downloads' / (record['name'] + '.tar.gz')
         if not archive.exists():
             pending = archive.with_suffix('.download')
-            subprocess.run(['curl', '-fLsS', '--retry', '3', '--connect-timeout', '20', '-o', str(pending), record['url']], check=True)
+            command = ['curl', '-fLsS', '--retry', '3', '--connect-timeout', '20']
+            if pending.exists() and pending.stat().st_size:
+                command += ['-C', '-']
+            result = subprocess.run(command + ['-o', str(pending), record['url']])
+            if result.returncode == 33:
+                # Some archive servers do not support HTTP range requests.
+                subprocess.run(['curl', '-fLsS', '--retry', '5', '--retry-all-errors', '--connect-timeout', '20',
+                                '-o', str(pending), record['url']], check=True)
+            elif result.returncode:
+                raise subprocess.CalledProcessError(result.returncode, result.args)
+            if hashlib.sha256(pending.read_bytes()).hexdigest() != record['sha256']:
+                raise SystemExit(f'Source checksum mismatch: {pending}')
             pending.rename(archive)
         if hashlib.sha256(archive.read_bytes()).hexdigest() != record['sha256']:
             raise SystemExit(f'Source checksum mismatch: {archive}')
