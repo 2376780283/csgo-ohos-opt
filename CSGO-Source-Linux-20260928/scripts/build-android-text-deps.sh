@@ -112,6 +112,11 @@ textstack() {
     meson_dep fontconfig -Dtests=disabled -Ddoc=disabled -Ddoc-man=disabled -Dnls=disabled \
         -Dtools=disabled -Dcache-build=disabled
     meson_dep pixman -Dtests=disabled -Ddemos=disabled
+    # Cairo 1.18.2 references FT_Color outside its optional SVG declarations.
+    local cairo_patch="$repo/android/patches/cairo-ft-color.patch"
+    if ! patch -R --dry-run -p1 -d "$work/src/cairo" < "$cairo_patch" >/dev/null 2>&1; then
+        patch --batch --forward -p1 -d "$work/src/cairo" < "$cairo_patch"
+    fi
     meson_dep cairo -Dtests=disabled -Dxlib=disabled -Dxcb=disabled -Dxlib-xcb=disabled \
         -Dgtk2-utils=disabled -Dgtk_doc=false -Dtee=disabled -Ddwrite=disabled -Dquartz=disabled \
         -Dspectre=disabled -Dsymbol-lookup=disabled -Dpng=disabled -Dzlib=disabled -Dglib=disabled
