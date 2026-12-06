@@ -332,15 +332,21 @@ void CMobileGameUI::UpdateVisibility()
     const bool pointer=m_pointerMenus>0;
     // Retail loading screen and the HUD's team/buy menus sit under this window.
     // An empty full-screen layer here swallows the clicks those panels need.
-    GetParentWindow()->SetVisible(!loading && !pointer);
-    SetVisible(!loading && !pointer);
-    SetVisibleChild(this,"MenuShell",!inGame&&!loading&&!Editing());
+    const bool showMenu = m_page != Home && !inGame && !loading;
+    const bool showOverlay = !loading && !pointer && (playing || showMenu || Editing());
+    GetParentWindow()->SetVisible(showOverlay);
+    SetVisible(showOverlay);
+    SetVisibleChild(this,"MenuShell",showMenu&&!Editing());
     SetVisibleChild(this,"Editor",Editing());
     SetVisibleChild(this,"EditorToolbar",Editing()&&m_editorToolsVisible);
     SetVisibleChild(this,"ShowEditorTools",Editing()&&!m_editorToolsVisible);
     SetVisibleChild(this,"TouchControls",Editing()||(playing&&m_settings[9]>.5f));
     SetVisibleChild(this,"LoadingPage",false);
-    if(!inGame && !loading && !m_denyInput)
+    if(!showOverlay && m_denyInput)
+    {
+        gameuifuncs->PanoramaReleaseDenyAllInputToGame(m_denyInput);m_denyInput=0;
+    }
+    if(showOverlay && !inGame && !loading && !m_denyInput)
     {
         m_denyInput=gameuifuncs->PanoramaAddDenyAllInputToGame(UIPanel(),"MobileMenu");
         SetFocus();

@@ -1,4 +1,12 @@
 @define touchEquippedColor: #EAD18A;
+/* This retail stylesheet snapshot does not define the mobile theme tokens. */
+@define baseText: #dfe3e6;
+@define contentPanelBackground: #20262ee8;
+@define btnBorderRadius: 2px;
+@define positiveColor: #589543;
+@define backgroundGradient: #18212b;
+@define color-T: #e6bf72;
+@define color-CT: #8cc7ea;
 
 .MobileLayer, .MobileRoot, MobileGameUI { width: 100%; height: 100%; }
 .MobileRoot { font-family: Stratum2, "Noto Sans SC", "Noto Sans CJK SC", "Arial Unicode MS"; color: baseText; font-size: 26px; }
@@ -19,7 +27,16 @@ Button:disabled { opacity: .35; }
 .menu-dimmer { width: 100%; height: 100%; background-color: gradient(linear, 0% 100%, 100% 0%, from(#10171ed9), color-stop(.5, #10171e66), to(#10171e99)); }
 .in-match .menu-shell { background-color: #11182080; }
 .in-match .menu-backdrop { visibility: collapse; }
-.menu-card { width: 94%; height: 94%; horizontal-align: center; vertical-align: center; flow-children: down; padding: 12px 20px; }
+.menu-card { width: 88%; height: 94%; horizontal-align: right; vertical-align: center; flow-children: down; padding: 12px 20px; }
+.retail-sidebar { width: 112px; height: 100%; flow-children: down; background-color: #171d24e8; border-right: 1px solid #ffffff26; }
+.retail-sidebar Button { width: 100%; height: 94px; flow-children: down; background-color: transparent; border: 0px solid transparent; border-radius: 0px; padding: 12px 4px; }
+.retail-sidebar Button:hover { background-color: #ffffff20; }
+.retail-sidebar Image { horizontal-align: center; height: 32px; width: 48px; wash-color: #dfe3e6; }
+.retail-sidebar Label { horizontal-align: center; margin-top: 6px; font-size: 17px; }
+.retail-sidebar .sidebar-home { height: 108px; }
+.retail-sidebar .sidebar-play { height: 118px; background-color: #ffffff10; }
+.retail-sidebar .sidebar-play Image { height: 56px; width: 56px; }
+.sidebar-spacer { height: fill-parent-flow(1); }
 .heading-row { width: 100%; height: 96px; flow-children: right; border-bottom: 1px solid #ffffff26; margin-bottom: 24px; background-color: #14141455; padding: 0 20px; }
 .heading-copy { width: fill-parent-flow(1); flow-children: right; vertical-align: center; }
 .logo { width: 172px; height: 48px; vertical-align: center; wash-color: #eeeeee; margin-right: 24px; }

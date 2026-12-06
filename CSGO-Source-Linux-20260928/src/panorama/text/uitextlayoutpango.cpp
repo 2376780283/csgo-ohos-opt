@@ -383,6 +383,12 @@ void SetupPangoFuncPointers()
 	if ( s_hPangoModule || s_hPangoFT2Module )
 		FreePangoFuncPointers();
 
+#if defined(ANDROID)
+	// APK staging normalizes both SONAME and DT_NEEDED to Android .so names.
+	// dlopen must use those same names to share the existing GType registry.
+	s_hPangoFT2Module = CheckDeepLoadModule( "libpangoft2-1.0.so" );
+	s_hPangoModule = CheckDeepLoadModule( "libpango-1.0.so" );
+#else
 	// OHOS 关键修复：必须用带版本号的 soname（与引擎其余组件的 DT_NEEDED 一致）。
 	// HAP 内 `libpango-1.0.so` 与 `libpango-1.0.so.0` 是两个独立文件（内容相同），
 	// musl 的 dlopen 按文件名去重：用无版本名会加载出【第二份】pango/pangoft2 →
@@ -391,6 +397,7 @@ void SetupPangoFuncPointers()
 	// 对象引用错乱（崩在 pango_font_map_load_font）。与当年 SDL3 双实例坑同源。
 	s_hPangoFT2Module = CheckDeepLoadModule( "libpangoft2-1.0.so.0" );
     s_hPangoModule = CheckDeepLoadModule( "libpango-1.0.so.0" );
+#endif
     void *s_hFreeType = s_hPangoFT2Module; // we statically link all our dependencies together so we only need to reach into these 2 .so for our symbols
     void *s_hFontConfig = s_hPangoFT2Module;
     void *s_hGObject = s_hPangoModule;
@@ -523,6 +530,24 @@ void SetupPangoFuncPointers()
 //-----------------------------------------------------------------------------
 // Purpose: startup, make sure pango is configured
 //-----------------------------------------------------------------------------
+#if defined(ANDROID)
+void CUITextLayoutPango::RefreshCustomFonts()
+{
+	AUTO_LOCK( s_GlobalMutex );
+	// Warmup runs before the application fonts are registered. Stock Pango
+	// caches that empty font set until explicitly notified of the change.
+	typedef void (*MapChangedFn)( PangoFcFontMap * );
+	typedef void (*ContextChangedFn)( PangoContext * );
+	MapChangedFn mapChanged = reinterpret_cast<MapChangedFn>( dlsym( s_hPangoFT2Module, "pango_fc_font_map_config_changed" ) );
+	ContextChangedFn contextChanged = reinterpret_cast<ContextChangedFn>( dlsym( s_hPangoModule, "pango_context_changed" ) );
+	if ( !mapChanged || !contextChanged )
+		Plat_FatalError( "Unable to refresh Android Panorama font map\n" );
+	if ( s_pFontmap ) mapChanged( PANGO_FC_FONT_MAP( s_pFontmap ) );
+	if ( s_pContext ) contextChanged( s_pContext );
+	Msg( "Android Panorama fonts: refreshed Pango font map after registration\n" );
+}
+#endif
+
 void CUITextLayoutPango::Initialize( const void * pZeroFillBuffer, int nZeroFillBufferSize )
 {
 	AUTO_LOCK( s_GlobalMutex );

@@ -1,0 +1,509 @@
+diff --git a/include/native/wsi/native_sdl2.h b/include/native/wsi/native_sdl2.h
+index 9281c40..30dcaf5 100644
+--- a/include/native/wsi/native_sdl2.h
++++ b/include/native/wsi/native_sdl2.h
+@@ -1,7 +1,7 @@
+ #include <cstdint>
+ #include <windows.h>
+ 
+-#include <SDL2/SDL.h>
++#include <SDL3/SDL.h>
+ 
+ namespace dxvk::wsi {
+ 
+diff --git a/meson.build b/meson.build
+index 64e526f..4dc65d3 100644
+--- a/meson.build
++++ b/meson.build
+@@ -155,7 +155,7 @@ else
+       endif
+ 
+       if sdl2_lib_dir != ''
+-        lib_sdl2 = dxvk_compiler.find_library('SDL2', dirs : [ sdl2_lib_dir ])
++        lib_sdl2 = dependency('sdl3')
+       else
+         lib_sdl2 = dxvk_compiler.find_library('SDL2')
+       endif
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index c12ccc7..0558ad3 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -1490,6 +1490,18 @@ namespace dxvk {
+             cAspectMask,
+             cClearValue);
+         });
++#if defined(__ANDROID__)
++        // Bound the partial clears in each submission on Adreno. A batch
++        // of thousands of small render passes can make queue submission fail.
++        constexpr uint32_t maxPartialClears = 128;
++        constexpr uint32_t qualcommVendorId = 0x5143;
++        const auto& props = m_dxvkDevice->properties();
++        const auto driver = props.khrDeviceDriverProperties.driverID;
++        if (props.core.properties.vendorID == qualcommVendorId
++         && (driver == VK_DRIVER_ID_QUALCOMM_PROPRIETARY || !driver)
++         && ++m_partialClearCount >= maxPartialClears)
++          Flush();
++#endif
+       }
+     };
+ 
+@@ -5043,6 +5055,9 @@ namespace dxvk {
+   void D3D9DeviceEx::Flush() {
+     D3D9DeviceLock lock = LockDevice();
+ 
++#if defined(__ANDROID__)
++    m_partialClearCount = 0;
++#endif
+     m_initializer->Flush();
+     m_converter->Flush();
+ 
+diff --git a/src/d3d9/d3d9_device.h b/src/d3d9/d3d9_device.h
+index 5726041..6c5c3d4 100644
+--- a/src/d3d9/d3d9_device.h
++++ b/src/d3d9/d3d9_device.h
+@@ -1239,6 +1239,9 @@ namespace dxvk {
+     DxvkCsThread                    m_csThread;
+     DxvkCsChunkRef                  m_csChunk;
+     bool                            m_csIsBusy = false;
++#if defined(__ANDROID__)
++    uint32_t                        m_partialClearCount = 0;
++#endif
+ 
+     std::atomic<int64_t>            m_availableMemory = { 0 };
+     std::atomic<int32_t>            m_samplerCount    = { 0 };
+diff --git a/src/d3d9/d3d9_swapchain.cpp b/src/d3d9/d3d9_swapchain.cpp
+index 83ea1a6..afcda20 100644
+--- a/src/d3d9/d3d9_swapchain.cpp
++++ b/src/d3d9/d3d9_swapchain.cpp
+@@ -4,6 +4,28 @@
+ 
+ #include "d3d9_hud.h"
+ 
++#if defined(__ANDROID__) && defined(DXVK_NATIVE)
++#include <SDL3/SDL.h>
++#include <atomic>
++
++namespace {
++  std::atomic<uint64_t> androidSurfaceGeneration { 0 };
++
++  bool SDLCALL watchAndroidSurface(void*, SDL_Event* event) {
++    if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND ||
++        event->type == SDL_EVENT_WINDOW_FOCUS_GAINED ||
++        event->type == SDL_EVENT_WINDOW_RESTORED)
++      androidSurfaceGeneration.fetch_add(1, std::memory_order_relaxed);
++    return 1;
++  }
++
++  struct AndroidSurfaceWatch {
++    AndroidSurfaceWatch() { SDL_AddEventWatch(watchAndroidSurface, nullptr); }
++    ~AndroidSurfaceWatch() { SDL_RemoveEventWatch(watchAndroidSurface, nullptr); }
++  };
++}
++#endif
++
+ namespace dxvk {
+ 
+ #ifndef DXVK_NATIVE
+@@ -277,6 +299,19 @@ namespace dxvk {
+       window    = hDestWindowOverride;
+ 
+     bool recreate = false;
++#if defined(__ANDROID__) && defined(DXVK_NATIVE)
++    static AndroidSurfaceWatch surfaceWatch;
++    const auto generation = androidSurfaceGeneration.load(std::memory_order_relaxed);
++    if (generation != m_androidSurfaceGeneration) {
++      // SDL_Window* survives Android Surface destruction. A new swap chain on
++      // the old VkSurfaceKHR can still target the abandoned native window.
++      m_device->waitForSubmission(&m_presentStatus);
++      m_device->waitForIdle();
++      m_presenter = nullptr;
++      m_androidSurfaceGeneration = generation;
++      Logger::info("D3D9: Recreating Android Vulkan surface after foreground/restore");
++    }
++#endif
+     recreate   |= m_presenter == nullptr;
+     recreate   |= window != m_window;    
+     recreate   |= m_dialog != m_lastDialog;
+diff --git a/src/d3d9/d3d9_swapchain.h b/src/d3d9/d3d9_swapchain.h
+index 88953b2..d64813e 100644
+--- a/src/d3d9/d3d9_swapchain.h
++++ b/src/d3d9/d3d9_swapchain.h
+@@ -119,6 +119,10 @@ namespace dxvk {
+     bool                      m_dialog;
+     bool                      m_lastDialog = false;
+ 
++#if defined(__ANDROID__) && defined(DXVK_NATIVE)
++    uint64_t                  m_androidSurfaceGeneration = 0;
++#endif
++
+     HWND                      m_window   = nullptr;
+     HMONITOR                  m_monitor  = nullptr;
+ 
+diff --git a/src/d3d9/meson.build b/src/d3d9/meson.build
+index 6521edc..8fc8578 100644
+--- a/src/d3d9/meson.build
++++ b/src/d3d9/meson.build
+@@ -46,7 +46,7 @@ d3d9_src = [
+ 
+ d3d9_dll = shared_library(so_prefix+'d3d9'+dll_ext, d3d9_src, glsl_generator.process(d3d9_shaders), d3d9_res,
+   name_prefix         : '',
+-  dependencies        : [ dxso_dep, dxvk_dep, wsi_dep ],
++  dependencies        : [ dxso_dep, dxvk_dep, wsi_dep, lib_sdl2 ],
+   include_directories : dxvk_include_path,
+   install             : true,
+   vs_module_defs      : 'd3d9'+def_spec_ext,
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+index a1c67a9..6f61c37 100644
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -70,6 +70,8 @@ namespace dxvk {
+     this->spillRenderPass(true);
+     this->flushSharedImages();
+ 
++    m_partialClearFramebuffers = {};
++
+     m_sdmaBarriers.recordCommands(m_cmd);
+     m_initBarriers.recordCommands(m_cmd);
+     m_execBarriers.recordCommands(m_cmd);
+@@ -3116,7 +3118,9 @@ namespace dxvk {
+       VkPipelineStageFlags clearStages = 0;
+       VkAccessFlags        clearAccess = 0;
+       
+-      if (imageView->info().aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
++      const bool isColorAttachment = imageView->info().aspect & VK_IMAGE_ASPECT_COLOR_BIT;
++
++      if (isColorAttachment) {
+         clearStages |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+         clearAccess |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+                     |  VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+@@ -3147,11 +3151,19 @@ namespace dxvk {
+       ops.barrier.dstStages = imageView->imageInfo().stages;
+       ops.barrier.dstAccess = imageView->imageInfo().access;
+ 
+-      // We cannot leverage render pass clears
+-      // because we clear only part of the view
++      // Keep one framebuffer for each attachment kind in this recording.
++      // Color and depth clears often alternate for the same rectangles.
++      auto& framebuffer = m_partialClearFramebuffers[isColorAttachment ? 0 : 1];
++      if (framebuffer == nullptr || !framebuffer->hasTargets(attachments))
++        framebuffer = m_device->createFramebuffer(attachments);
++
++      if (framebuffer->handle() == VK_NULL_HANDLE) {
++        framebuffer = nullptr;
++        return;
++      }
++
+       this->renderPassBindFramebuffer(
+-        m_device->createFramebuffer(attachments),
+-        ops, 0, nullptr);
++        framebuffer, ops, 0, nullptr);
+     } else {
+       // Make sure the render pass is active so
+       // that we can actually perform the clear
+diff --git a/src/dxvk/dxvk_context.h b/src/dxvk/dxvk_context.h
+index 46c9037..91e4143 100644
+--- a/src/dxvk/dxvk_context.h
++++ b/src/dxvk/dxvk_context.h
+@@ -1075,6 +1075,7 @@ namespace dxvk {
+     Rc<DxvkCommandList>     m_cmd;
+     Rc<DxvkDescriptorPool>  m_descPool;
+     Rc<DxvkBuffer>          m_zeroBuffer;
++    std::array<Rc<DxvkFramebuffer>, 2> m_partialClearFramebuffers;
+ 
+     DxvkContextFlags        m_flags;
+     DxvkContextState        m_state;
+diff --git a/src/dxvk/meson.build b/src/dxvk/meson.build
+index 7135911..8704357 100644
+--- a/src/dxvk/meson.build
++++ b/src/dxvk/meson.build
+@@ -134,7 +134,7 @@ thread_dep = dependency('threads')
+ 
+ dxvk_lib = static_library('dxvk', dxvk_src, glsl_generator.process(dxvk_shaders), dxvk_version,
+   link_with           : [ util_lib, spirv_lib ],
+-  dependencies        : [ thread_dep, vkcommon_dep ] + dxvk_extradep,
++  dependencies        : [ thread_dep, vkcommon_dep, lib_sdl2 ] + dxvk_extradep,
+   include_directories : [ dxvk_include_path ],
+   override_options    : ['cpp_std='+dxvk_cpp_std])
+ 
+diff --git a/src/dxvk/platform/dxvk_sdl2_exts.cpp b/src/dxvk/platform/dxvk_sdl2_exts.cpp
+index 7855460..89d3424 100644
+--- a/src/dxvk/platform/dxvk_sdl2_exts.cpp
++++ b/src/dxvk/platform/dxvk_sdl2_exts.cpp
+@@ -1,53 +1,24 @@
+ #include "../dxvk_platform_exts.h"
+ 
+-#include <SDL2/SDL.h>
+-#include <SDL2/SDL_vulkan.h>
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_vulkan.h>
+ 
+ namespace dxvk {
+ 
+   DxvkPlatformExts DxvkPlatformExts::s_instance;
+ 
+   std::string_view DxvkPlatformExts::getName() {
+-    return "SDL2 WSI";
++    return "SDL3 WSI";
+   }
+ 
+ 
+   DxvkNameSet DxvkPlatformExts::getInstanceExtensions() {
+-#ifdef __ANDROID__
+-    // SDL on Android only supports a single window, which the game already owns (or will
+-    // create), so a hidden dummy window cannot be used to ask SDL for the extensions.
+-    // These two are what SDL_Vulkan_GetInstanceExtensions returns on Android.
+-    DxvkNameSet androidNames;
+-    androidNames.add("VK_KHR_surface");
+-    androidNames.add("VK_KHR_android_surface");
+-    return androidNames;
+-#else
+-    SDL_Window* window = SDL_CreateWindow(
+-      "Dummy Window",
+-      SDL_WINDOWPOS_UNDEFINED,
+-      SDL_WINDOWPOS_UNDEFINED,
+-      1, 1,
+-      SDL_WINDOW_HIDDEN | SDL_WINDOW_VULKAN);
+-
+-    if (window == nullptr)
+-      throw DxvkError(str::format("SDL2 WSI: Failed to create dummy window. ", SDL_GetError()));
+-
+-    uint32_t extensionCount = 0;
+-    if (!SDL_Vulkan_GetInstanceExtensions(window, &extensionCount, nullptr))
+-      throw DxvkError(str::format("SDL2 WSI: Failed to get instance extension count. ", SDL_GetError()));
+-
+-    auto extensionNames = std::vector<const char *>(extensionCount);
+-    if (!SDL_Vulkan_GetInstanceExtensions(window, &extensionCount, extensionNames.data()))
+-      throw DxvkError(str::format("SDL2 WSI: Failed to get instance extensions. ", SDL_GetError()));
+-
++    Uint32 count = 0;
++    auto extensions = SDL_Vulkan_GetInstanceExtensions(&count);
++    if (!extensions) throw DxvkError(str::format("SDL3 Vulkan extensions: ", SDL_GetError()));
+     DxvkNameSet names;
+-    for (const char* name : extensionNames)
+-      names.add(name);
+-
+-    SDL_DestroyWindow(window);
+-
++    for (Uint32 i = 0; i < count; ++i) names.add(extensions[i]);
+     return names;
+-#endif
+   }
+ 
+ 
+diff --git a/src/wsi/sdl2/wsi_helpers_sdl2.h b/src/wsi/sdl2/wsi_helpers_sdl2.h
+index 781a688..5e098aa 100644
+--- a/src/wsi/sdl2/wsi_helpers_sdl2.h
++++ b/src/wsi/sdl2/wsi_helpers_sdl2.h
+@@ -1,16 +1,16 @@
+ #pragma once
+-
+-#include <SDL2/SDL.h>
+-#include <SDL2/SDL_vulkan.h>
+-
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_vulkan.h>
+ #include "../wsi_monitor.h"
+-
+ namespace dxvk {
+-
+-  inline bool isDisplayValid(int32_t displayId) {
+-    const int32_t displayCount = SDL_GetNumVideoDisplays();
+-
+-    return displayId < displayCount && displayId >= 0;
++  // Keep the native D3D9 monitor handles as zero-based indices; SDL3 IDs
++  // are opaque and must be resolved through SDL_GetDisplays.
++  inline SDL_DisplayID displayForIndex(int32_t index) {
++    int count = 0;
++    auto ids = SDL_GetDisplays(&count);
++    SDL_DisplayID id = ids && index >= 0 && index < count ? ids[index] : 0;
++    SDL_free(ids);
++    return id;
+   }
+-  
+-}
+\ No newline at end of file
++  inline bool isDisplayValid(int32_t index) { return displayForIndex(index) != 0; }
++}
+diff --git a/src/wsi/sdl2/wsi_mode_sdl2.cpp b/src/wsi/sdl2/wsi_mode_sdl2.cpp
+index c75a293..44b9c48 100644
+--- a/src/wsi/sdl2/wsi_mode_sdl2.cpp
++++ b/src/wsi/sdl2/wsi_mode_sdl2.cpp
+@@ -24,7 +24,7 @@ namespace dxvk::wsi {
+   static inline void convertMode(const SDL_DisplayMode& mode, WsiMode* pMode) {
+     pMode->width          = uint32_t(mode.w);
+     pMode->height         = uint32_t(mode.h);
+-    pMode->refreshRate    = WsiRational{ uint32_t(mode.refresh_rate) * 1000, 1000 }; 
++    pMode->refreshRate    = WsiRational{ uint32_t(mode.refresh_rate * 1000.0f), 1000 }; 
+     // BPP should always be a power of two
+     // to match Windows behaviour of including padding.
+     pMode->bitsPerPixel   = roundToNextPow2(SDL_BITSPERPIXEL(mode.format));
+@@ -41,11 +41,19 @@ namespace dxvk::wsi {
+     if (!isDisplayValid(displayId))
+       return false;
+ 
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetDisplayMode(displayId, ModeNumber, &mode) != 0)
+-      return false;
+-
+-    convertMode(mode, pMode);
++    int count = 0;
++    auto modes = SDL_GetFullscreenDisplayModes(displayForIndex(displayId), &count);
++    if (modes && ModeNumber < uint32_t(count)) {
++      convertMode(*modes[ModeNumber], pMode);
++      SDL_free(modes);
++      return true;
++    }
++    SDL_free(modes);
++    // Android may expose only the current mode, without a fullscreen list.
++    if (count != 0 || ModeNumber != 0) return false;
++    auto mode = SDL_GetCurrentDisplayMode(displayForIndex(displayId));
++    if (!mode) return false;
++    convertMode(*mode, pMode);
+ 
+     return true;
+   }
+@@ -59,13 +67,13 @@ namespace dxvk::wsi {
+     if (!isDisplayValid(displayId))
+       return false;
+ 
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetCurrentDisplayMode(displayId, &mode) != 0) {
++    auto mode = SDL_GetCurrentDisplayMode(displayForIndex(displayId));
++    if (!mode) {
+       Logger::err(str::format("SDL_GetCurrentDisplayMode: ", SDL_GetError()));
+       return false;
+     }
+ 
+-    convertMode(mode, pMode);
++    convertMode(*mode, pMode);
+ 
+     return true;
+   }
+@@ -79,13 +87,13 @@ namespace dxvk::wsi {
+     if (!isDisplayValid(displayId))
+       return false;
+ 
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetDesktopDisplayMode(displayId, &mode) != 0) {
++    auto mode = SDL_GetDesktopDisplayMode(displayForIndex(displayId));
++    if (!mode) {
+       Logger::err(str::format("SDL_GetCurrentDisplayMode: ", SDL_GetError()));
+       return false;
+     }
+ 
+-    convertMode(mode, pMode);
++    convertMode(*mode, pMode);
+ 
+     return true;
+   }
+diff --git a/src/wsi/sdl2/wsi_monitor_sdl2.cpp b/src/wsi/sdl2/wsi_monitor_sdl2.cpp
+index 4125457..5251344 100644
+--- a/src/wsi/sdl2/wsi_monitor_sdl2.cpp
++++ b/src/wsi/sdl2/wsi_monitor_sdl2.cpp
+@@ -50,7 +50,7 @@ namespace dxvk::wsi {
+       return false;
+ 
+     SDL_Rect rect = { };
+-    SDL_GetDisplayBounds(displayId, &rect);
++    if (!SDL_GetDisplayBounds(displayForIndex(displayId), &rect)) return false;
+ 
+     pRect->left   = rect.x;
+     pRect->top    = rect.y;
+diff --git a/src/wsi/sdl2/wsi_presenter_sdl2.cpp b/src/wsi/sdl2/wsi_presenter_sdl2.cpp
+index 1bf222f..cc7c6fc 100644
+--- a/src/wsi/sdl2/wsi_presenter_sdl2.cpp
++++ b/src/wsi/sdl2/wsi_presenter_sdl2.cpp
+@@ -1,7 +1,7 @@
+ #include "../wsi_presenter.h"
+ 
+-#include <SDL2/SDL.h>
+-#include <SDL2/SDL_vulkan.h>
++#include <SDL3/SDL.h>
++#include <SDL3/SDL_vulkan.h>
+ 
+ #include <wsi/native_wsi.h>
+ 
+@@ -13,7 +13,7 @@ namespace dxvk::wsi {
+           VkSurfaceKHR*       pSurface) {
+     SDL_Window* window = fromHwnd(hWindow);
+ 
+-    return SDL_Vulkan_CreateSurface(window, vki->instance(), pSurface)
++    return SDL_Vulkan_CreateSurface(window, vki->instance(), nullptr, pSurface)
+          ? VK_SUCCESS
+          : VK_ERROR_OUT_OF_HOST_MEMORY;
+   }
+diff --git a/src/wsi/sdl2/wsi_window_sdl2.cpp b/src/wsi/sdl2/wsi_window_sdl2.cpp
+index 47fffeb..fd2802b 100644
+--- a/src/wsi/sdl2/wsi_window_sdl2.cpp
++++ b/src/wsi/sdl2/wsi_window_sdl2.cpp
+@@ -49,24 +49,13 @@ namespace dxvk::wsi {
+     if (!isDisplayValid(displayId))
+       return false;
+ 
+-    SDL_DisplayMode wantedMode = { };
+-    wantedMode.w            = pMode->width;
+-    wantedMode.h            = pMode->height;
+-    wantedMode.refresh_rate = pMode->refreshRate.numerator != 0
+-      ? pMode->refreshRate.numerator / pMode->refreshRate.denominator
+-      : 0;
+-    // TODO: Implement lookup format for bitsPerPixel here.
+-
+-    SDL_DisplayMode mode = { };
+-    if (SDL_GetClosestDisplayMode(displayId, &wantedMode, &mode) == nullptr) {
+-      Logger::err(str::format("SDL2 WSI: setWindowMode: SDL_GetClosestDisplayMode: ", SDL_GetError()));
++    SDL_DisplayMode mode = {};
++    float refresh = pMode->refreshRate.denominator
++      ? float(pMode->refreshRate.numerator) / pMode->refreshRate.denominator : 0;
++    if (!SDL_GetClosestFullscreenDisplayMode(displayForIndex(displayId),
++        pMode->width, pMode->height, refresh, false, &mode))
+       return false;
+-    }
+-
+-    if (SDL_SetWindowDisplayMode(window, &mode) != 0) {
+-      Logger::err(str::format("SDL2 WSI: setWindowMode: SDL_SetWindowDisplayMode: ", SDL_GetError()));
+-      return false;
+-    }
++    if (!SDL_SetWindowFullscreenMode(window, &mode)) return false;
+ 
+     return true;
+   }
+@@ -84,16 +73,8 @@ namespace dxvk::wsi {
+     if (!isDisplayValid(displayId))
+       return false;
+ 
+-    uint32_t flags = ModeSwitch
+-        ? SDL_WINDOW_FULLSCREEN
+-        : SDL_WINDOW_FULLSCREEN_DESKTOP;
+-    
+-    // TODO: Set this on the correct monitor.
+-    // Docs aren't clear on this...
+-    if (SDL_SetWindowFullscreen(window, flags) != 0) {
+-      Logger::err(str::format("SDL2 WSI: enterFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
+-      return false;
+-    }
++    if (!ModeSwitch && !SDL_SetWindowFullscreenMode(window, nullptr)) return false;
++    if (!SDL_SetWindowFullscreen(window, true)) return false;
+ 
+     return true;
+   }
+@@ -104,7 +85,7 @@ namespace dxvk::wsi {
+           DxvkWindowState* pState) {
+     SDL_Window* window = fromHwnd(hWindow);
+ 
+-    if (SDL_SetWindowFullscreen(window, 0) != 0) {
++    if (!SDL_SetWindowFullscreen(window, false)) {
+       Logger::err(str::format("SDL2 WSI: leaveFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
+       return false;
+     }
+@@ -121,7 +102,10 @@ namespace dxvk::wsi {
+ 
+   HMONITOR getWindowMonitor(HWND hWindow) {
+     SDL_Window* window      = fromHwnd(hWindow);
+-    const int32_t displayId = SDL_GetWindowDisplayIndex(window);
++    const auto id = SDL_GetDisplayForWindow(window);
++    int32_t displayId = 0;
++    while (displayForIndex(displayId) && displayForIndex(displayId) != id) ++displayId;
++    if (!id || !displayForIndex(displayId)) return nullptr;
+ 
+     return toHmonitor(displayId);
+   }

@@ -450,7 +450,11 @@ void initializePaths(bool sourceResources) {
     // Android read these from APK assets via SDL's asset fallback; on OHOS the
     // assets live under the game root (extracted from HAP rawfile by ArkTS),
     // so resolve mobile_ui/ against ResourceRoot explicitly.
+#ifdef __OHOS__
     const auto uiAssets = fs::path(ResourceRoot()) / "mobile_ui";
+#else
+    const auto uiAssets = fs::path("mobile_ui");
+#endif
     const auto uiRoot = fs::path(
 #ifdef __OHOS__
         SDL_GetOpenHarmonyInternalStoragePath()
@@ -463,6 +467,9 @@ void initializePaths(bool sourceResources) {
     // SDL_LoadFile 在 OHOS 后端对绝对路径解析失败（它把路径交给 rawfile
     // AssetManager 处理），改用直接文件读取。
     auto LoadLocalFile = [](const std::string &path, size_t *outSize) -> void * {
+#ifndef __OHOS__
+        return SDL_LoadFile(path.c_str(), outSize);
+#else
         std::ifstream file(path, std::ios::binary);
         if (!file)
         {
@@ -478,8 +485,15 @@ void initializePaths(bool sourceResources) {
         static_cast<char *>(data)[size] = '\0';
         if (outSize) *outSize = static_cast<size_t>(size);
         return data;
+#endif
     };
-    auto FreeLocalFile = [](void *data) { delete[] static_cast<char *>(data); };
+    auto FreeLocalFile = [](void *data) {
+#ifdef __OHOS__
+        delete[] static_cast<char *>(data);
+#else
+        SDL_free(data);
+#endif
+    };
     size_t manifestLength = 0;
     void *manifestData = LoadLocalFile((uiAssets / "manifest.txt").string(), &manifestLength);
     if (!manifestData)
@@ -520,7 +534,9 @@ void initializePaths(bool sourceResources) {
     if (error) throw std::runtime_error("Cannot create font cache: " + error.message());
     setenv("CSGO_FONT_CACHE", fontCache.c_str(), 1);
     setenv("DXVK_HUD", CSGO_DEV_BUILD ? "devinfo,fps" : "", 1);
-    setenv("DXVK_CONFIG", "dxvk.enableAsync = True", 1); // fps_max is controlled by the in-game settings.
+    // The Vulkan 1.1 backend does not implement dxvk.enableAsync.
+    // Limit state-cache compiler workers to leave CPU time for the game.
+    setenv("DXVK_CONFIG", "dxvk.numCompilerThreads = 2", 1); // fps_max is controlled by the in-game settings.
     setenv("USRLOCALCSGO", (fs::path(ResourceRoot()) / "csgo/local").c_str(), 1);
     if (chdir(ResourceRoot()) != 0) throw std::runtime_error("Cannot enter game resource directory");
     log("SOURCE_RESOURCE_ROOT: %s", ResourceRoot());

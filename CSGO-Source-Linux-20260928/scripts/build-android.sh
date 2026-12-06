@@ -63,12 +63,12 @@ apply_dependency_patch() {
 }
 
 build_deps() {
-    local sdl="$out/deps/sdl3" dxvk="$out/deps/dxvk"
+    local sdl="$out/deps/sdl3" dxvk="$out/deps/dxvk-vulkan11"
     mkdir -p "$out/deps" "$prefix"
     checkout_dependency "$sdl" https://github.com/libsdl-org/SDL.git fa2c02bb6e21974a89ea9824bc53c9932abe5f9c
-    checkout_dependency "$dxvk" https://github.com/Digger1955/dxvk-gplall.git 6a0ea561f9add008899680e6c313aa21c151e03e
+    checkout_dependency "$dxvk" https://github.com/Star1xr/dxvk-native-android.git 83ff83a44173f66a04bda801c2839f8ac1764d64
     git -C "$dxvk" submodule update --init --recursive --depth=1
-    apply_dependency_patch "$dxvk" "$repo_dir/android/patches/dxvk-android.patch"
+    apply_dependency_patch "$dxvk" "$repo_dir/android/dxvk-vulkan11-sdl3.patch"
     cmake -S "$sdl" -B "$out/sdl3-build" -G Ninja \
         "-DCMAKE_TOOLCHAIN_FILE=$ndk/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI=arm64-v8a "-DANDROID_PLATFORM=android-$api" -DANDROID_STL=c++_shared \
@@ -87,14 +87,19 @@ for key, value in (('NDK_BIN', ndk), ('API', api), ('PREFIX', prefix)):
 pathlib.Path(output).write_text(source)
 PY
     local setup=()
-    if [[ -f $out/dxvk-build/meson-private/coredata.dat ]]; then setup+=(--reconfigure); fi
-    meson setup "${setup[@]}" "$out/dxvk-build" "$dxvk" \
+    if [[ -f $out/dxvk-vulkan11-build/meson-private/coredata.dat ]]; then setup+=(--reconfigure); fi
+    meson setup "${setup[@]}" "$out/dxvk-vulkan11-build" "$dxvk" \
         --cross-file "$out/dxvk.cross" --prefix "$prefix" --buildtype debugoptimized \
-        -Denable_d3d8=false -Denable_d3d9=true -Denable_d3d10=false \
+        -Denable_d3d9=true -Denable_d3d10=false \
         -Denable_d3d11=false -Denable_dxgi=false \
-        -Dnative_sdl2=disabled -Dnative_sdl3=enabled -Dnative_glfw=disabled -Dbuild_id=true
-    meson compile -C "$out/dxvk-build" -j "$jobs"
-    meson install -C "$out/dxvk-build" --no-rebuild
+        -Ddxvk_native_force=true -Ddxvk_native_wsi=sdl2 \
+        "-Ddxvk_android_sdl2_lib_dir=$prefix/lib"
+    meson compile -C "$out/dxvk-vulkan11-build" -j "$jobs"
+    meson install -C "$out/dxvk-vulkan11-build" --no-rebuild
+    # The old native branch does not install its public D3D headers itself.
+    mkdir -p "$prefix/include/dxvk"
+    cp -R "$dxvk/include/native/directx/." "$dxvk/include/native/windows/." "$prefix/include/dxvk/"
+    cp -R "$dxvk/include/native/wsi" "$prefix/include/dxvk/"
 }
 
 build_native() {
@@ -470,7 +475,7 @@ JAVA
         cp -- "$CSGO_ANDROID_VK_LAYER" "$staging/lib/arm64-v8a/"
     fi
     cp "$out/deps/sdl3/LICENSE.txt" "$staging/assets/licenses/SDL3.txt"
-    cp "$out/deps/dxvk/LICENSE" "$staging/assets/licenses/DXVK.txt"
+    cp "$out/deps/dxvk-vulkan11/LICENSE" "$staging/assets/licenses/DXVK.txt"
     cp "$out/deps/sse2neon/LICENSE" "$staging/assets/licenses/sse2neon.txt"
     cp "$repo_dir/src/thirdparty/vma/LICENSE.txt" "$staging/assets/licenses/VMA.txt"
     "$build_tools/aapt2" link -o "$staging/resources.apk" -I "$android_jar" \

@@ -279,7 +279,7 @@ Failures throw, the native entry returns nonzero, and the automated test fails.
 Optional Android `vulkan-probe 15 --validation` requires a Debug APK containing
 `libVkLayer_khronos_validation.so`; it fails explicitly if the layer is absent.
 
-The full APK still includes the DXVK game path and its Vulkan 1.3 manifest
+The full APK includes the DXVK game path; the Android Vulkan 1.1 compatibility backend replaces its former Vulkan 1.3 manifest
 requirement. A Vulkan 1.1 diagnostic does not make the game or whole APK compatible
 with Vulkan 1.1-only devices; lowering that packaging requirement awaits Android
 game integration and device acceptance.

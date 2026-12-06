@@ -34,7 +34,7 @@ def source_id(scope="engine", config="release"):
     paths = ["src", "android/native/parsifal_expat.c", "android/patches"]
     if scope == "package":
         paths = ["src", "android/CMakeLists.txt", "android/native", "android/app", "android/patches",
-                 "scripts/build-android.sh", "scripts/android-build-tools.py"]
+                 "scripts/build-android.sh", "scripts/android-build-tools.py", "android/dxvk-vulkan11-sdl3.patch"]
     else:
         # The Source engine action builds shaderapidx9. The separate Vulkan
         # module/probe is built by native CMake and remains in the package
@@ -152,10 +152,30 @@ def stage(config, ndk):
             pending.append(dependency)
     destination = variant / "package/lib/arm64-v8a"
     destination.mkdir(parents=True, exist_ok=True)
+    # PackageManager extracts only lib*.so. Normalize versioned ELF names in
+    # the package copy and update every DT_NEEDED edge to the same name.
+    names = {name: re.sub(r"\.so\..*$", ".so", name) for name in selected}
+    if len(set(names.values())) != len(names):
+        raise RuntimeError("Android library names collide after removing SONAME versions")
+    for stale in destination.iterdir():
+        if stale.is_file():
+            stale.unlink()
     symbols = variant / "symbols"
     symbols.mkdir(parents=True, exist_ok=True)
     for name, path in selected.items():
-        shutil.copy2(path, destination / name)
+        target = destination / names[name]
+        shutil.copy2(path, target)
+        changes = []
+        if names[name] != name:
+            changes += ["--set-soname", names[name]]
+        for dependency in metadata[name]["needed"]:
+            if dependency in names and names[dependency] != dependency:
+                changes += ["--replace-needed", dependency, names[dependency]]
+        if changes:
+            subprocess.run(["patchelf", "--page-size", "16384", *changes, str(target)], check=True)
+        # Recheck real segment alignment and record the transformed package input.
+        metadata[name].update(read_elf(target, readelf))
+        metadata[name]["sha256"] = sha(target)
         # gendbg keeps the full symbol file next to a Source module; the CMake
         # bridge carries its own DWARF until the package copy is stripped.
         debug = pathlib.Path(str(path) + ".dbg")
@@ -163,6 +183,7 @@ def stage(config, ndk):
             shutil.copy2(debug, symbols / (name + ".dbg"))
         elif name.endswith("_client.so") or name == "libcsgo_android.so":
             shutil.copy2(path, symbols / name)
+    metadata = {names[name]: value for name, value in metadata.items()}
     info = {"configuration": config, "build_id": build_id, "source_id": record["source_id"], "libraries": metadata}
     write_json(variant / "package/assets/build-info.json", info)
     write_json(symbols / "build-info.json", info)

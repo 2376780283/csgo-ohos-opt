@@ -43,6 +43,7 @@ public:
 private:
 
 	// Methods exposed to javascript
+	void OfflineConsoleCommand( const char *command );
 	bool IsMultiplayer();
 	bool IsTraining();
 	bool IsGotvSpectating();

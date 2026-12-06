@@ -241,6 +241,9 @@ bool CUITextServicesPango::BLoadCustomFontCollection( const char *pchContainerDi
 		return false;
 	}
 
+#if defined(ANDROID)
+	CUITextLayoutPango::RefreshCustomFonts();
+#endif
 	m_bFontNamesValid = false;
 	return true;
 }

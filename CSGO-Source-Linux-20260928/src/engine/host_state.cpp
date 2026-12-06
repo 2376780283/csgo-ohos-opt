@@ -795,8 +795,19 @@ void CHostState::FrameUpdate( float time )
 		int oldState = m_currentState;
 
 		// execute the current state (and transition to the next state if not in HS_RUN)
-		// t= 为墙钟秒（Plat_FloatTime），供离线算每帧间隔/帧率
-		fprintf( stderr, "CSGO_TRACE: HostStateFrame state=%d t=%.3f\n", m_currentState, Plat_FloatTime() );
+		// Aggregate frames instead of writing to shared-storage stderr every frame.
+		static double perfStart = Plat_FloatTime();
+		static unsigned perfFrames = 0;
+		const double perfNow = Plat_FloatTime();
+		++perfFrames;
+		if ( perfNow - perfStart >= 5.0 )
+		{
+			fprintf( stderr, "CSGO_PERF: state=%d frames=%u seconds=%.3f fps=%.2f ms=%.2f\n",
+				m_currentState, perfFrames, perfNow - perfStart,
+				perfFrames / ( perfNow - perfStart ), 1000.0 * ( perfNow - perfStart ) / perfFrames );
+			perfStart = perfNow;
+			perfFrames = 0;
+		}
 		switch( m_currentState )
 		{
 		case HS_NEW_GAME:

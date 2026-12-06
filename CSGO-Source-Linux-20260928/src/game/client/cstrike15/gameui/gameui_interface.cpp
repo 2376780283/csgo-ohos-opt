@@ -574,10 +574,20 @@ void CGameUI::CreateGameSpecificUI()
 
 		m_arrPanoramaWindows.AddToTail( pWindow );
 
-		const char *layout=mobile && windowInfo.nPriority==PANORAMA_GAME_VIEW_PRIORITY_MAINMENU
-            ? "file://{resources}/mobile/base.xml" : windowInfo.pszLayoutFile;
+		const char *layout = windowInfo.pszLayoutFile;
         if ( !pRootPanel->UIPanel()->BLoadLayout( layout ) )
 			return;
+	}
+
+	if ( mobile )
+	{
+		int width, height;
+		materials->GetBackBufferDimensions( width, height );
+		panorama::IUIWindow *window = panorama::UIEngine()->CreateNewUILayerWindow( 0, 0, width, height, false, false, false, true, "MobileTouchOverlay", gameuifuncs->GetPanoramaInputContext() );
+		window->SetWindowPriority( PANORAMA_GAME_VIEW_PRIORITY_MAINMENU + 1 );
+		panorama::IUIPanelClient *root = (panorama::IUIPanelClient *)gameuifuncs->AddPanoramaView( "MobileTouchOverlay", window );
+		m_arrPanoramaWindows.AddToTail( window );
+		root->UIPanel()->BLoadLayout( "file://{resources}/mobile/base.xml" );
 	}
 
 	if ( !mobile && CommandLine()->FindParm( "-nosteam" ) )

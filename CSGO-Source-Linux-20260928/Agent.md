@@ -17,7 +17,7 @@
 - [离线运行](scripts/run-linux.sh)：`bash scripts/run-linux.sh +map de_dust2`。运行目录与构建产物分别在忽略的 `runtime/`、`game/`；游戏运行时不要覆盖运行库。
 - [控制台回归](scripts/test-netconsole.py)：用法见 [Linux 构建与运行](docs/linux-build.md)。
 - [Android 构建 guide](../docs/ANDROID-BUILD-GUIDE-zh-CN.md)：当前命令与验证范围；依赖恢复用 `restore-deps`，文本依赖用 `text-deps all`。
-- [Android 入口](scripts/build-android.sh)：`engine / native / install / run / console / diagnose / symbolize`；`BUILD_CONFIG=debug|release` 隔离产物到 `runtime/android/<配置>/`。Debug 支持 `run +map de_dust2` 和 `console 'status'`。当前默认启动真实引擎；历史客户端/服务端链接记录不代表本轮完整构建通过，本轮仍有依赖与 V8 对齐阻塞。
+- [Android 入口](scripts/build-android.sh)：`engine / native / install / run / console / diagnose / symbolize`；`BUILD_CONFIG=debug|release` 隔离产物到 `runtime/android/<配置>/`。Debug 支持 `run +map de_dust2` 和 `console 'status'`。当前默认启动真实引擎；历史客户端/服务端链接记录不代表本轮完整构建通过，完整引擎和 V8 16 KiB 对齐已通过，当前适配 Mali-G57 / Vulkan 1.1 的 DXVK 后端，设备地图运行待验收。
 - [Android 可行性与计划](docs/android-port-plan.md)：依赖、加载路径及分阶段验收的唯一计划入口。
 
 ## 保持简洁

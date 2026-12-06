@@ -2,9 +2,9 @@
 
 ## 验证范围
 
-本轮环境为 Termux ARM64、NDK r28c、API 30、SDK platform 36 / Build Tools 36.1.0。基础库、16 个引擎动态库和 `libcsgo_android.so` 已构建；完整引擎、APK 和真机运行尚未验收。缓存是阶段快照，不代表完整离线构建已经通过。
+本轮环境为 Termux ARM64、NDK r28c、API 30、SDK platform 36 / Build Tools 36.1.0。完整引擎 26 个模块已构建，V8 6.6.346 已从源码重建为 16 KiB LOAD 对齐；此前 APK 的 50 库依赖、签名与对齐检查通过。设备运行已进入引擎，但原 DXVK-GPLALL 2.6.8 排除了 Vulkan 1.1 的 Mali-G57 MC2。兼容后端已用 6 路编译完成，新 release APK 已通过 50 库依赖、签名、ZIP/ELF 16 KiB 对齐检查；菜单和地图运行尚未验收。
 
-已有 V8 6.6.346 与当前头文件匹配，但 LOAD 对齐只有 4 KiB，最终装配要求 16 KiB，必须解决后才能验包。不能关闭校验。
+DXVK 改用 Star1xr/dxvk-native-android 的固定提交 `83ff83a44173f66a04bda801c2839f8ac1764d64`（1.9.2 基线），通过 `android/dxvk-vulkan11-sdl3.patch` 适配 SDL3，包含移动功能检测、DXT GPU 转换及 Android 恢复处理。源码与构建分别隔离到 `deps/dxvk-vulkan11`、`dxvk-vulkan11-build`；APK 声明 Vulkan 1.1。旧缓存中的 DXVK 安装快照不能替代运行 `deps` 重建新后端。
 
 ## 工具与环境
 
@@ -14,7 +14,7 @@
 export ANDROID_NDK_ROOT="$HOME/toolchains/ndk/android-ndk-r28c"
 export ANDROID_SDK_ROOT="$HOME/toolchains/android/android-sdk"
 export BUILD_CONFIG=release
-export BUILD_JOBS=2
+export BUILD_JOBS=6
 ```
 
 下列命令在仓库根执行。宿主 `protoc` 必须可执行且为 2.5.0；默认使用源码树 `src/thirdparty/protobuf-2.5.0/src/protoc`，也可用 `PROTOC` 指定已有宿主程序。脚本将 protobuf 目标编译隔离到 runtime，避免覆盖宿主程序。
@@ -47,17 +47,51 @@ bash CSGO-Source-Linux-20260928/scripts/build-android.sh native
 - `engine`：先构建 protobuf、Crypto++、网络/图像/XML/Steam Audio 依赖，再生成 VPC 工程并编译完整引擎；全部通过后写构建凭据。传模块参数只编译选定模块，不生成完整凭据。
 - `native`：构建入口库，然后装配、签名和验证 APK。因此缺失完整引擎凭据时失败是预期行为。
 
-统一入口为 `bash CSGO-Source-Linux-20260928/scripts/build-android.sh build`，顺序为 deps → text-deps → engine → native → package → verify。当前仍有下述阻塞，不能承诺这条命令已完整通过。
+统一入口为 `bash CSGO-Source-Linux-20260928/scripts/build-android.sh build`，顺序为 deps → text-deps → engine → native → package → verify。构建成功与设备地图运行验收分别记录。
 
 产物：`CSGO-Source-Linux-20260928/runtime/android/<配置>/csgo-android-<配置>.apk`。release 当前也使用本地开发签名，不能直接视为发布包。配置切换使用 `BUILD_CONFIG=debug|release`；禁止混用不同配置的构建凭据。
 
 ## 当前未完成项
 
 - 缓存不包含尚未下载完成的 OpenSSL、Cairo、GVDB、proxy-libintl 等输入；完整缺项需结合缓存清单与固定来源脚本判断。主引擎依赖的 mbedTLS / curl / JPEG / Steam Audio 也未全部完成并归档。
-- Android Panorama 已改用 V8 默认 ArrayBuffer allocator，移除 `v8_typeinfo_stub`；相关 uiengine.o 编译通过，完整链接和运行待验证。
-- V8 4 KiB 对齐阻止最终 16 KiB 验包；应重建匹配版本库并验证 ABI。
-- 本轮 `make -k` 曾因未安装 FreeType 失败；安装后 VGUI 目标单独重试通过。完整构建随后为整理工作暂停，需重新运行完整 engine 获取成功凭据。
-- 本轮记录不包含 Android 设备启动、地图、输入、音频或渲染验收。
+- Android Panorama 已改用 V8 默认 ArrayBuffer allocator，移除 `v8_typeinfo_stub`；完整链接通过，画面待设备验证。
+- V8 的旧 GN / NDK 兼容构建目前仍需进一步固化为可复现流程，不能依靠本机临时构建树完成全新离线重建。
+- Vulkan 1.1 后端需要设备确认扩展、菜单、地图、纹理内存、前后台恢复和性能；当前没有完整游戏运行通过记录。
+
+## Panorama 资源包兼容
+
+若启动报 `Resource panorama/code.pbin has invalid data`，ZIP CRC 正确并不代表 RSA 签名有效。本地导入包曾无法通过源码内公钥验证；不要关闭签名校验。Android release 现已显式编译资源、配置与按键绑定的散装加载路径，在不存在 `code.pbin` 时使用散装文件。旧构建 `9db683bb2367bfcec5b6` 不包含此修复（`DEVELOPMENT_ONLY=1` 只在 debug 段），必须更新 APK。可对可信本地资源执行：
+
+```bash
+python3 CSGO-Source-Linux-20260928/scripts/prepare-android-panorama.py \
+  /storage/emulated/0/Games/CSGO/csgo/panorama/code.pbin.depot \
+  /storage/emulated/0/Games/CSGO/csgo
+```
+
+脚本先验证容器、路径及 ZIP CRC，完整展开后将 `code.pbin` 移至 `csgo/code.pbin.before-loose-import`，原有同名散装文件备份到 `csgo/panorama-before-loose-import`。备份放在 Panorama 搜索树外，避免误加载。源 `.depot` 保留；重复导入会拒绝覆盖备份。它不验证资源来源，也不保证新版零售 XML 类型与当前引擎兼容，菜单和地图仍需设备验证。资源展开与 Android release 加载修复必须同时具备；旧 APK 需要更新。
+
+若报 `Unable to find child 'HudTopLeft'`，先查看 `logs/stdio.log` 前面的布局解析错误。已确认导入包的 `hud.xml` 包含当前源码没有注册的 `CCSGOTabletPanoLayer`、`CSGORadialRadio`，会使整个 HUD 解析中止。导入脚本会将已审查确认源码缺失的 `CCSGOTabletPanoLayer`、`CSGORadialRadio`、`CSGOHudPassiveItems`、`CCSGORadialMenuBase`、`ControlLibTestPanel` 类型改为普通 `Panel` 并保留所有 ID 和子节点，覆盖整个 layout 目录。这些组件的专有功能尚未实现，不等于完整 HUD 功能通过。对已展开目录可单独执行：
+
+```bash
+python3 CSGO-Source-Linux-20260928/scripts/prepare-android-panorama.py \
+  --repair-hud-only \
+  /storage/emulated/0/Games/CSGO/csgo/panorama/code.pbin.depot \
+  /storage/emulated/0/Games/CSGO/csgo
+```
+
+修改前布局备份在 `csgo/panorama-layout-before-compat/`（早期单文件修复另存 `csgo/panorama-hud-before-compat.xml`），无需重装 APK。静态审查已检查 219 个布局、989 处资源引用及客户端源码直接引用的布局；剩余缺失引用是 `layout/popups/popup_settings.xml`、`styles/playerprofile.css`、`layout/playerprofile.xml`，不能以空文件代替。运行日志另有 `LobbyAPI is not defined`，菜单脚本兼容仍待处理。
+
+设备已报告构建 `0f830a4c4b972e08500e` 进入菜单。当前移动模式由 `gameui_interface.cpp` 明确加载 `mobile/base.xml`，呈现本地对战菜单；它不是完整零售主菜单。零售 `mainmenu.xml` 存在，但脚本依赖当前源码未提供的 `MyPersonaAPI`、`LobbyAPI` 等接口，直接切回无法正常初始化。资源更新构建 `e011e348a1ee97c1c76c` 增加接入现有操作的左侧导航，并在移动样式中定义原先缺少的主题变量；仍需设备验证。本地对战、设置及触屏功能沿用已有实现，库存、好友、在线匹配和零售菜单初始化尚未恢复。APK 签名、依赖及 16 KiB 验证通过不代表这些功能运行通过。
+
+原版菜单切换构建 `1159cd17ed8ef87ae4f0`：移动模式也加载 `layout/base_mainmenu.xml`，触屏组件改为独立窗口，Home 状态隐藏移动菜单。`scripts/prepare-android-panorama.py --retail-fallback-only SOURCE GAME` 可为现有 loose 布局安装离线 JS fallback（当前共享资源已执行）；模板在 `android/app/src/main/assets/mobile_ui/retail_fallback.js`，生成到 `panorama/scripts/android_retail_fallback.js`。扫描得到 32 个 API 名称，219 个布局在执行原脚本前引入 fallback，仅补缺失全局对象，保留原生绑定。会话返回离线结构，GC/库存有效性返回 false，未实现调用输出一次 `OFFLINE_TODO`；未知方法采用临时类型推断返回值，仍可能与零售脚本的具体契约不匹配，需要设备日志逐项收紧。设置 fallback 目前仅存在于 JS 内存，未连接引擎 cvar；在线匹配、库存、好友等仍未实现。原布局备份在 `csgo/panorama-before-retail-fallback/`。Node 已验证语法、保留原生绑定及关键返回值；引擎和 APK 检查通过，原版菜单真机初始化尚待验证。此前三个缺失布局/样式目标仍待补齐。
+
+构建 `1159cd17ed8ef87ae4f0` 的设备日志确认 `mainmenu.xml` 在 `CSGOChat` 解析失败：虽然源码声明了工厂，Android 客户端生成 Makefile 未包含 `csgo_chat.cpp`，因此源码注册扫描不能代表实际包内类型。资源准备脚本现将该离线聊天节点替换为 `Panel`，保留 `PartyChat` ID 和其余原版布局；原文件备份为 `csgo/panorama-mainmenu-before-chat-fallback.xml`。同一日志中的大厅事件注册失败另由 fallback 处理：原生注册成功时保持原行为，仅针对缺失事件返回本地句柄，支持当前上下文内派发及注销；不会产生真实在线服务事件。已在共享资源应用，继续使用此 APK 即可，无需重装。Node 验证了原生事件保留、本地事件注册/派发/注销，布局逐字节核对仅改变聊天类型；原版菜单下一次设备启动仍待验收。
+
+随后黑屏日志定位到 `promoted_settings.js:77`：已有原生 `GameInterfaceAPI.GetSettingString` 对缺失 cvar 返回 `undefined`，导致 `.split(':')` 异常并中断 `mainmenu.js` 初始化，容器停留在默认 `opacity:0`。兼容层现仅将三个设置读取方法的 null/undefined 结果归一化为空字符串或 0，保留非空原生返回值；共享资源已更新，无需重装 APK。Node 模拟缺失设置，执行原版 promoted-settings、licenseutil、mainmenu 脚本及 CSGOShowMainMenu 回调，确认导出和显示类生效；真机显示仍待验证。此时日志约 59 FPS 是黑屏期间数据，不能作为正常菜单或地图性能验收。
+
+菜单显示后文字不可见：设备日志显示 31 个字体注册成功，但绘制出现 `skipping run with no font`。Pango 初始化预热先于自定义字体注册，可能缓存空字体集合；Android 字体集合注册后现调用 `pango_fc_font_map_config_changed` 和 `pango_context_changed`，使后续布局重新选择字体。该修复需要新 APK；编译及验包不代表真机文字显示已通过。
+
+用户报告约 5～6 FPS，具体场景尚未确认。性能基线构建 `5b105f7d866fab276631` 将 HostState 的逐帧日志改为每 5 秒输出一次 `CSGO_PERF` 平均 FPS/毫秒，移除旧 DXVK 不支持的 `dxvk.enableAsync` 配置，改用该后端支持的两个 state-cache 编译线程。共享目录 `csgo/cmdline.txt` 已设置 `render=960x432|-mat_antialias|0|-mat_aaquality|0|+mat_vsync|0|+fps_max|60|+cl_showfps|1`；删除此文件即可撤销这组启动参数。实际交换链尺寸以日志为准。已存的 75% 3D 渲染比例仍会应用；HUD/UI 使用交换链分辨率。Mali 缺少 BC 支持，当前 DXT 解码为 RGBA8 的纹理内存/带宽开销仍待测量。此构建已完成引擎及 APK 验证，但优化后帧率尚未实测；比较社区版本时必须对齐设备、地图、机器人数量、分辨率及画质。不要将已实现的 HUD 面板统一替换为普通 Panel，否则可能造成类型转换错误。
 
 ## 缓存维护
 

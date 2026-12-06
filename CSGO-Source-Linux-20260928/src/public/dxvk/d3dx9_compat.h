@@ -14,6 +14,11 @@ struct GLYPHMETRICSFLOAT;
 struct IStream;
 typedef GUID *LPGUID;
 typedef double DOUBLE;
+typedef char CHAR;
+typedef unsigned char UCHAR;
+#ifndef DECLARE_INTERFACE_IID_
+#define DECLARE_INTERFACE_IID_(iface, baseiface, iid) DECLARE_INTERFACE_(iface, baseiface)
+#endif
 #define STDAPI extern "C" HRESULT WINAPI
 #include <d3dx9.h>
 

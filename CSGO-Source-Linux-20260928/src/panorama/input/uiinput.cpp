@@ -672,8 +672,8 @@ void CUIInputEngine::ParseKeyConfig( const char *pchFileName )
 
 	bool bFailed = false;
 
-#if DEVELOPMENT_ONLY
-	// In development check for packed and signed panorama zip file,
+#if DEVELOPMENT_ONLY || defined(ANDROID)
+	// Android also supports loose UI resources in release builds.
 	// if that file doesn't exist, then load from scattered files on local filesystem
 	if ( panorama::ShouldUseLoosePanoramaResources( g_pFullFileSystem->FileExists( PANORAMA_ZIPFILE_NAME, NULL ) ) )
 	{

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Expand a PAN/ZIP resource pack for the existing development loose-UI path.
+
+Does not authenticate the pack or change engine signature checks. Use only a
+trusted local resource pack. Existing loose files are preserved in a backup.
+"""
+import argparse
+import io
+import re
+from pathlib import Path, PurePosixPath
+import shutil
+import tempfile
+import zipfile
+
+
+def prepare(source, game):
+    data = source.read_bytes()
+    if len(data) < 580 or data[:4] != b'PAN\x01' or data[-1:] != b'\x01':
+        raise ValueError('Expected PAN version 1 resource container')
+    target = game / 'panorama'
+    with zipfile.ZipFile(io.BytesIO(data[516:-1])) as archive:
+        entries = []
+        total = 0
+        seen = set()
+        for entry in archive.infolist():
+            name = entry.filename.replace('\\', '/').lower()
+            path = PurePosixPath(name)
+            if path.is_absolute() or '..' in path.parts or ':' in name:
+                raise ValueError('Unsafe resource path: ' + name)
+            if not name.startswith('panorama/') or entry.is_dir():
+                continue
+            relative = Path(*path.parts[1:])
+            if not relative.parts or relative in seen:
+                raise ValueError('Duplicate or empty resource path: ' + name)
+            seen.add(relative)
+            total += entry.file_size
+            if total > 256 * 1024 * 1024:
+                raise ValueError('Resource pack exceeds 256 MiB expanded limit')
+            entries.append((entry, relative))
+        if not entries or archive.testzip() is not None:
+            raise ValueError('Empty or corrupt resource archive')
+        target.mkdir(parents=True, exist_ok=True)
+        backup = game / 'panorama-before-loose-import'
+        packed = target / 'code.pbin'
+        saved_pack = game / 'code.pbin.before-loose-import'
+        if backup.exists() or saved_pack.exists():
+            raise ValueError('Previous import backup exists; preserve it before importing again')
+        # Validate/decompress every resource before changing the live tree.
+        with tempfile.TemporaryDirectory(prefix='panorama-') as temporary:
+            staging = Path(temporary)
+            for entry, relative in entries:
+                path = staging / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(archive.read(entry))
+            for _, relative in entries:
+                destination = target / relative
+                if destination.exists():
+                    saved = backup / relative
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(destination, saved)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(staging / relative, destination)
+    if packed.exists():
+        packed.rename(saved_pack)
+    repair_hud(game)
+    print(f'Expanded {len(entries)} resources into {target}; original pack preserved.')
+    print('Requires an Android APK with release loose-resource support; build 9db683bb2367bfcec5b6 lacks it.')
+
+
+def repair_hud(game):
+    """Adapt audited retail types absent from this source snapshot, preserving IDs."""
+    missing = (b'CCSGOTabletPanoLayer', b'CSGORadialRadio',
+               b'CSGOHudPassiveItems', b'CCSGORadialMenuBase', b'ControlLibTestPanel')
+    pattern = rb'(<\/?)(?:' + b'|'.join(missing) + rb')(?=[\s/>])'
+    root = game / 'panorama/layout'
+    count = 0
+    for path in sorted(root.rglob('*.xml')):
+        original = path.read_bytes()
+        # Leave XML comments untouched, including example panel markup.
+        parts = re.split(rb'(<!--.*?-->)', original, flags=re.S)
+        updated = b''.join(part if part.startswith(b'<!--') else
+                           re.sub(pattern, rb'\1Panel', part) for part in parts)
+        if updated == original:
+            continue
+        backup = game / 'panorama-layout-before-compat' / path.relative_to(root)
+        if backup.exists():
+            raise ValueError('Layout backup already exists: ' + str(backup))
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, backup)
+        path.write_bytes(updated)
+        count += 1
+        print('Adapted unsupported types:', path.relative_to(root))
+    print(f'Adapted {count} layouts; original IDs and children preserved.')
+
+
+def install_retail_fallback(game):
+    """Prepend fallback bindings before retail scripts in every panel context."""
+    import json
+    root = game / 'panorama'
+    apis = set()
+    for path in root.rglob('*'):
+        if path.suffix in ('.js', '.xml'):
+            apis.update(re.findall(r'\b([A-Za-z]\w*API)\s*\.', path.read_text(errors='replace')))
+    template = Path(__file__).resolve().parents[1] / 'android/app/src/main/assets/mobile_ui/retail_fallback.js'
+    fallback = root / 'scripts/android_retail_fallback.js'
+    fallback.write_text('this.__offlineRetailAPIs = ' + json.dumps(sorted(apis)) + ';\n' + template.read_text())
+    # CSGOChat has a source factory but is excluded from the Android client VPC.
+    # Keep the retail slot/ID; online party chat remains unavailable.
+    menu = root / 'layout/mainmenu.xml'
+    menu_data = menu.read_bytes()
+    menu_updated = re.sub(rb'(<\/?)(CSGOChat)(?=[\s/>])', rb'\1Panel', menu_data)
+    if menu_updated != menu_data:
+        saved = game / 'panorama-mainmenu-before-chat-fallback.xml'
+        if saved.exists():
+            raise ValueError('Chat fallback backup already exists: ' + str(saved))
+        shutil.copy2(menu, saved)
+        menu.write_bytes(menu_updated)
+    include = b'<include src="file://{resources}/scripts/android_retail_fallback.js" />'
+    backup_root = game / 'panorama-before-retail-fallback'
+    changed = 0
+    for path in (root / 'layout').rglob('*.xml'):
+        data = path.read_bytes()
+        if include in data:
+            continue
+        # Run before both external scripts and inline code.
+        updated = re.sub(rb'<scripts>', b'<scripts>' + include, data, count=1)
+        if updated == data:
+            updated = re.sub(rb'(<root[^>]*>)', rb'\1<scripts>' + include + b'</scripts>', data, count=1)
+        if updated != data:
+            backup = backup_root / path.relative_to(root)
+            if backup.exists():
+                raise ValueError('Retail fallback backup already exists: ' + str(backup))
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, backup)
+            path.write_bytes(updated)
+            changed += 1
+    print(f'Retail fallback: {len(apis)} API names, {changed} layouts updated; online services remain TODO.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('game', type=Path, help='Game directory containing panorama, e.g. Games/CSGO/csgo')
+    parser.add_argument('--repair-hud-only', action='store_true',
+                        help='Repair audited unsupported types in all expanded layouts without reimporting')
+    parser.add_argument('--retail-fallback-only', action='store_true',
+                        help='Install offline API fallbacks into existing loose retail layouts')
+    args = parser.parse_args()
+    if args.retail_fallback_only:
+        install_retail_fallback(args.game)
+    elif args.repair_hud_only:
+        repair_hud(args.game)
+    else:
+        prepare(args.source, args.game)

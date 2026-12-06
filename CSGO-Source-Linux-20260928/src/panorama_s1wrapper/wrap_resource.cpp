@@ -1171,7 +1171,7 @@ bool ( *g_pfnPanoramaResourceFileIntegrityCheck )( CUtlBuffer &bufFileData, void
 // Preload all layout / style / script files from the panorama folder
 void CResourceSystem::PreloadResources(bool bFromZip)
 {
-#if DEVELOPMENT_ONLY
+#if DEVELOPMENT_ONLY || defined(ANDROID)
 	if ( !bFromZip )
 	{
 		// Collect list of files to load

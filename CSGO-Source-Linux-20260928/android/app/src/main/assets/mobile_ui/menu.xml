@@ -15,6 +15,14 @@
         <Panel id="MenuShell" class="menu-shell" hittest="true">
             <Image class="menu-backdrop" src="file://{images}/map_icons/screenshots/1080p/de_dust2.png" scaling="stretch-to-cover-preserve-aspect" hittest="false" />
             <Panel class="menu-dimmer" hittest="false" />
+            <Panel class="retail-sidebar">
+                <Button class="sidebar-home" onactivate="MobileMenu.Action('home');"><Image src="file://{images}/icons/ui/csgologo.svg" textureheight="36" /></Button>
+                <Button class="sidebar-play" onactivate="MobileMenu.Action('play');"><Image src="file://{images}/icons/ui/play_circle.svg" textureheight="56" /><Label text="开始游戏" /></Button>
+                <Panel class="sidebar-spacer" />
+                <Button onactivate="MobileMenu.Action('layout');"><Image src="file://{resources}/mobile/icons/move.svg" textureheight="32" /><Label text="触屏布局" /></Button>
+                <Button onactivate="MobileMenu.Action('settings');"><Image src="file://{images}/icons/ui/settings.svg" textureheight="32" /><Label text="设置" /></Button>
+                <Button onactivate="MobileMenu.Action('quit');"><Image src="file://{images}/icons/ui/power.svg" textureheight="28" /><Label text="退出游戏" /></Button>
+            </Panel>
             <Panel class="menu-card">
                 <Panel class="heading-row">
                     <Panel class="heading-copy"><Image class="logo" src="file://{images}/icons/ui/csgologo.svg" texturewidth="-1" textureheight="48" scaling="stretch-to-fit-preserve-aspect" /><Label id="PageTitle" class="page-title" text="本地对战" /></Panel>
@@ -29,9 +37,9 @@
                 <Panel class="page-body">
                     <Panel id="HomePage" class="page home-page">
                         <Panel class="home-copy">
-                            <Label class="eyebrow" text="COUNTER-STRIKE · GLOBAL OFFENSIVE" />
+                            <Label class="eyebrow" text="COUNTER-STRIKE" />
                             <Label id="HomeHeadline" class="hero" text="与电脑玩家练习" />
-                            <Label class="description" text="熟悉地图、练习枪法，按自己的节奏开始对战。" />
+                            <Label class="description" text="GLOBAL OFFENSIVE" />
                             <Panel class="home-session"><Label class="section-label" text="对战预设" /><Label id="HomeMapName" class="home-map-name" text="de_dust2" /><Label id="HomeMatchSummary" class="small" /></Panel>
                         </Panel>
                         <Panel class="home-actions touch-scroll">

@@ -49,6 +49,9 @@ public:
 
 	static void Initialize( const void * pZeroFillBuffer, int nZeroFillBufferSize );
 	static void Shutdown();
+#if defined(ANDROID)
+	static void RefreshCustomFonts();
+#endif
 	static bool GetFontList( CUtlSortVector< CUtlString > *pList );
 	static void SetDebugFontSelection( bool bEnable );
 

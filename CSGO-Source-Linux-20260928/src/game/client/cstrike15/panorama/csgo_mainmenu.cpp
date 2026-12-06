@@ -442,6 +442,7 @@ void CCSGO_MainMenu::SetupJavascriptObjectTemplate()
 {
 	BaseClass::SetupJavascriptObjectTemplate();
 
+	RegisterJSMethod( "OfflineConsoleCommand", PANORAMA_DELEGATE( &CCSGO_MainMenu::OfflineConsoleCommand ) );
 	RegisterJSMethod( "IsMultiplayer", PANORAMA_DELEGATE( &CCSGO_MainMenu::IsMultiplayer ) );
 	RegisterJSMethod( "IsTraining", PANORAMA_DELEGATE( &CCSGO_MainMenu::IsTraining ) );
 	RegisterJSMethod( "IsGotvSpectating", PANORAMA_DELEGATE( &CCSGO_MainMenu::IsGotvSpectating ) );
@@ -451,6 +452,11 @@ void CCSGO_MainMenu::SetupJavascriptObjectTemplate()
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
+void CCSGO_MainMenu::OfflineConsoleCommand( const char *command )
+{
+	engine->ClientCmd_Unrestricted( command );
+}
+
 bool CCSGO_MainMenu::IsMultiplayer()
 {
 	bool bMultiplayer = engine->IsInGame() && !engine->IsHLTV();

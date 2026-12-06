@@ -2953,6 +2953,8 @@ void ClientDLL_Init( void )
 
 				g_pVGuiLocalize->ConvertUnicodeToANSI( wcMessage, pMessage, sizeof( pMessage ) );
 				
+				if ( !pMessage[0] )
+					V_strncpy( pMessage, "Graphics device requires shader model 3.0 (DX level 95).", sizeof( pMessage ) );
 				bFailed = true;
 			}
 #ifdef CSTRIKE15
@@ -2960,6 +2962,7 @@ void ClientDLL_Init( void )
 			// The native Vulkan material tier can render without CSM. Keep its
 			// capability disabled until shadow shaders are ported; the client
 			// already checks the capability before creating/rendering cascades.
+#if !defined(ANDROID) // Mobile uses the existing capability-gated non-CSM path.
 			else if ( !g_pMaterialSystemHardwareConfig->SupportsCascadedShadowMapping() &&
 				!materials->QueryInterface( "SourceVulkanBackend001" ) )
 			{
@@ -2968,9 +2971,15 @@ void ClientDLL_Init( void )
 
 				g_pVGuiLocalize->ConvertUnicodeToANSI( wcMessage, pMessage, sizeof( pMessage ) );
 
+				if ( !pMessage[0] )
+					V_strncpy( pMessage, "Graphics device does not support cascaded shadow mapping.", sizeof( pMessage ) );
 				bFailed = true;
 			}
 #endif
+#endif
+			Msg( "Graphics startup capabilities: DX level %d, CSM %d, failed %d\n",
+				g_pMaterialSystemHardwareConfig->GetDXSupportLevel(),
+				g_pMaterialSystemHardwareConfig->SupportsCascadedShadowMapping(), bFailed );
 			// Allow the user to disable this check when testing internally (but not on steam public), typically when using remote desktop.
 			// FIXME: Don't ship this
 			//if ( ( GetSteamUniverse() != k_EUniversePublic ) && ( CommandLine()->CheckParm( "-nodevicechecks" ) ) )
