@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch checksum-pinned official sources for the OHOS dependency rebuild.
+"""Fetch checksum-pinned sources for Android and OHOS dependency builds.
 
 Uses Python 3.12 safe tar extraction. Existing marked source trees are retained,
 including local port patches. Does not fetch proprietary game resources/binaries.
@@ -112,11 +112,14 @@ SOURCES = [{'name': 'sse2neon',
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('work_dir', type=Path)
+    parser.add_argument('--only', nargs='+', choices=[s['name'] for s in SOURCES],
+                        help='Fetch only the named pinned source packages')
     args = parser.parse_args()
+    selected = [s for s in SOURCES if not args.only or s['name'] in args.only]
     root = args.work_dir.resolve()
     (root / 'downloads').mkdir(parents=True, exist_ok=True)
     (root / 'src').mkdir(exist_ok=True)
-    for record in SOURCES:
+    for record in selected:
         destination = root / 'src' / record['destination']
         marker = destination / '.ohos-source.json'
         if marker.exists():
@@ -145,7 +148,13 @@ def main():
             entries[0].rename(destination)
         marker.write_text(json.dumps(record, indent=2) + '\n')
         print('Fetched', record['name'], flush=True)
-    (root / 'source-receipts.json').write_text(json.dumps(SOURCES, indent=2) + '\n')
+    # Partial fetches must retain receipts for packages fetched earlier.
+    receipts = []
+    for record in SOURCES:
+        marker = root / 'src' / record['destination'] / '.ohos-source.json'
+        if marker.exists() and json.loads(marker.read_text()).get('sha256') == record['sha256']:
+            receipts.append(record)
+    (root / 'source-receipts.json').write_text(json.dumps(receipts, indent=2) + '\n')
 
 
 if __name__ == '__main__':

@@ -1,7 +1,12 @@
-##!/usr/bin/env bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Generated Makefiles and configure helpers must use the actual host shell.
+export LINUX_TOOLS_PATH="$(dirname "$(command -v bash)")"
+export CONFIG_SHELL="$(command -v bash)"
+export PROTOC=${PROTOC:-$repo_dir/src/thirdparty/protobuf-2.5.0/src/protoc}
 
 config=${BUILD_CONFIG:-release}
 [[ $config == debug || $config == release ]] || { echo 'BUILD_CONFIG must be debug or release.' >&2; exit 2; }
@@ -34,12 +39,14 @@ checkout_dependency() {
     local directory=$1 url=$2 revision=$3
     local fresh=0
     if [[ ! -d $directory/.git ]]; then
-        git clone --filter=blob:none --no-checkout "$url" "$directory"
+        mkdir -p "$directory"
+        git -C "$directory" init
+        git -C "$directory" remote add origin "$url"
         fresh=1
     fi
     if ((fresh)) || [[ $(git -C "$directory" rev-parse HEAD 2>/dev/null || true) != "$revision" ]]; then
         ((fresh)) || [[ -z $(git -C "$directory" status --porcelain) ]] || die "Preserving modified checkout: $directory"
-        git -C "$directory" fetch origin "$revision"
+        git -C "$directory" fetch --depth=1 origin "$revision"
         git -C "$directory" checkout --detach "$revision"
     fi
 }
@@ -57,7 +64,7 @@ build_deps() {
     mkdir -p "$out/deps" "$prefix"
     checkout_dependency "$sdl" https://github.com/libsdl-org/SDL.git fa2c02bb6e21974a89ea9824bc53c9932abe5f9c
     checkout_dependency "$dxvk" https://github.com/Digger1955/dxvk-gplall.git 6a0ea561f9add008899680e6c313aa21c151e03e
-    git -C "$dxvk" submodule update --init --recursive
+    git -C "$dxvk" submodule update --init --recursive --depth=1
     apply_dependency_patch "$dxvk" "$repo_dir/android/patches/dxvk-android.patch"
     cmake -S "$sdl" -B "$out/sdl3-build" -G Ninja \
         "-DCMAKE_TOOLCHAIN_FILE=$ndk/build/cmake/android.toolchain.cmake" \
@@ -121,9 +128,16 @@ build_foundation() {
 }
 
 build_engine_deps() {
-    export PROTOC="$repo_dir/src/thirdparty/protobuf-2.5.0/src/protoc"
+    "$PROTOC" --version
     local libraries="$repo_dir/src/lib/public/androidarm64/$config"
-    local protobuf="$repo_dir/src/thirdparty/protobuf-2.5.0"
+    local protobuf="$out/protobuf-source"
+    # The bundled tree may contain a configured host protoc. Keep it intact and
+    # configure the NDK build from a separate source copy.
+    mkdir -p "$protobuf"
+    rsync -a --exclude='config.status' --exclude='config.log' --exclude='Makefile' \
+        --exclude='*.o' --exclude='*.lo' --exclude='*.la' --exclude='.libs' \
+        --exclude='.deps' --exclude='protoc' \
+        "$repo_dir/src/thirdparty/protobuf-2.5.0/" "$protobuf/"
     local cryptopp="$out/cryptopp-build"
     local mbedtls="$out/deps/mbedtls" curl="$out/deps/curl" jpeg="$out/deps/libjpeg-turbo"
     local cc="$ndk_bin/aarch64-linux-android${api}-clang"
@@ -135,8 +149,8 @@ build_engine_deps() {
             CC="$cc" CXX="$cxx" AR="$ndk_bin/llvm-ar" RANLIB="$ndk_bin/llvm-ranlib" \
                 CFLAGS='-O2 -g -fPIC' \
                 CXXFLAGS='-O2 -g -fPIC -std=c++11 -fsigned-char -fno-strict-aliasing -fno-fast-math -ffp-contract=off -moutline-atomics' \
-                "$protobuf/configure" --host=aarch64-linux-android --build=x86_64-pc-linux-gnu \
-                --disable-shared --enable-static --with-protoc="$repo_dir/src/devtools/bin/linux/protoc"
+                "$protobuf/configure" --host=aarch64-linux-android --build="$("$protobuf/config.guess")" \
+                --disable-shared --enable-static --with-protoc="$PROTOC"
         fi
         make -C src -j"$jobs" libprotobuf.la
         cp -p src/.libs/libprotobuf.a "$libraries/libprotobuf.a"
@@ -160,7 +174,7 @@ PY
     cp -p "$cryptopp/libcryptopp.a" "$libraries/libcryptopp.a"
 
     checkout_dependency "$mbedtls" https://github.com/Mbed-TLS/mbedtls.git 068ff080b369adfac81509f9b57b2afabaf82dc5
-    git -C "$mbedtls" submodule update --init --recursive
+    git -C "$mbedtls" submodule update --init --recursive --depth=1
     checkout_dependency "$curl" https://github.com/curl/curl.git 01346829096c61b372692f6dc43ffa778c6caccd
     local cmake_args=(
         -G Ninja "-DCMAKE_TOOLCHAIN_FILE=$ndk/build/cmake/android.toolchain.cmake"
@@ -242,8 +256,7 @@ build_engine() {
     build_engine_deps
     local engine_source
     engine_source=$(python3 "$build_tools_py" fingerprint)
-    # These larger dependency recipes are tracked separately in the port plan.
-    # Fail on missing inputs instead of silently packaging whatever is in game/bin.
+    # Keep dependency builds explicit; never package a partial engine output.
     need "$repo_dir/src/lib/common/androidarm64/libv8.cr.so"
     need "$prefix/lib/libpango-1.0.so"
     need "$prefix/lib/libcairo.so"
@@ -698,7 +711,9 @@ PY_CRASH
 action=${1:-build}
 if (($#)); then shift; fi
 case "$action" in
-    build) build_deps; build_engine; build_native; package_apk; verify_apk; echo "[csgo-android] $apk" ;;
+    build) build_deps; bash "$repo_dir/scripts/build-android-text-deps.sh" all; build_engine; build_native; package_apk; verify_apk; echo "[csgo-android] $apk" ;;
+    restore-deps) python3 "$repo_dir/../scripts/android-dependency-cache.py" restore ;;
+    text-deps) bash "$repo_dir/scripts/build-android-text-deps.sh" "${1:-all}" ;;
     deps) build_deps ;;
     native) build_native; package_apk; verify_apk ;;
     package) package_apk; verify_apk ;;
@@ -732,5 +747,5 @@ case "$action" in
     logs) exec "${adb[@]}" logcat -v threadtime CSGO:I SDL:V AndroidRuntime:E '*:S' ;;
     engine-deps) build_engine_deps ;;
     engine) build_engine "$@" ;;
-    *) die 'Usage: build-android.sh [build|deps|native|package|foundation|engine-deps|engine|v8|test-foundation|test-physics|test-vscript|test-gcsdk|test-mobile|verify|install|run|console|probe|vulkan-probe|sync|logs|diagnose|symbolize]';;
+    *) die 'Usage: build-android.sh [build|restore-deps|deps|text-deps|native|package|foundation|engine-deps|engine|v8|test-foundation|test-physics|test-vscript|test-gcsdk|test-mobile|verify|install|run|console|probe|vulkan-probe|sync|logs|diagnose|symbolize]';;
 esac

@@ -7,8 +7,8 @@
 
 ## 环境
 
-- SteamOS 宿主不可变；构建、依赖安装、生成器、测试和 `gh` 统一在 `distrobox enter -n dev -- …` 中运行。已有脚本可自行进入容器。
-- NDK：`/home/deck/Code/Toolchains/android-ndk`（r30）；SDK：`/home/deck/Code/Toolchains/android-sdk`。以实际安装版本为准。
+- 当前 Android 构建宿主为 Termux ARM64，直接执行工具，不进入 Distrobox。历史 SteamOS 桌面流程才使用 `distrobox enter -n dev -- …`。
+- Android 使用 `ANDROID_NDK_ROOT`、`ANDROID_SDK_ROOT`；本轮为 NDK r28c / API 30 / SDK platform 36 / Build Tools 36.1.0，NDK 必须提供可运行的 linux-arm64 工具链。
 - 保留容器名：`dev` 为 Arch 主环境；`dev-ubuntu-22-04` 为 glibc 2.35 基线；`dev-debian-12` / `dev-fedora-43` 分别用于 deb / rpm 验收。
 
 ## 常用入口
@@ -16,7 +16,8 @@
 - [构建](scripts/build-linux.sh)：`bash scripts/build-linux.sh`。
 - [离线运行](scripts/run-linux.sh)：`bash scripts/run-linux.sh +map de_dust2`。运行目录与构建产物分别在忽略的 `runtime/`、`game/`；游戏运行时不要覆盖运行库。
 - [控制台回归](scripts/test-netconsole.py)：用法见 [Linux 构建与运行](docs/linux-build.md)。
-- [Android 入口](scripts/build-android.sh)：`engine / native / install / run / console / diagnose / symbolize`；`BUILD_CONFIG=debug|release` 隔离产物到 `runtime/android/<配置>/`。Debug 支持 `run +map de_dust2` 和 `console 'status'`。当前默认启动真实引擎，客户端/服务端已链接，真机地图尚在验收。
+- [Android 构建 guide](../docs/ANDROID-BUILD-GUIDE-zh-CN.md)：当前命令与验证范围；依赖恢复用 `restore-deps`，文本依赖用 `text-deps all`。
+- [Android 入口](scripts/build-android.sh)：`engine / native / install / run / console / diagnose / symbolize`；`BUILD_CONFIG=debug|release` 隔离产物到 `runtime/android/<配置>/`。Debug 支持 `run +map de_dust2` 和 `console 'status'`。当前默认启动真实引擎；历史客户端/服务端链接记录不代表本轮完整构建通过，本轮仍有依赖与 V8 对齐阻塞。
 - [Android 可行性与计划](docs/android-port-plan.md)：依赖、加载路径及分阶段验收的唯一计划入口。
 
 ## 保持简洁

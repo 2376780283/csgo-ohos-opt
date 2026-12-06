@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "target": "Android arm64-v8a API 30",
+  "ndk": "r28c",
+  "complete": false,
+  "items": [
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/sse2neon.tar.gz",
+      "sha256": "c23f90c0ef7128a30f3bfad6017019b1242a46d294da0ecbabe63dbab86a6440",
+      "bytes": 249085,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--sse2neon.tar.gz.tar.gz.part000",
+          "sha256": "c23f90c0ef7128a30f3bfad6017019b1242a46d294da0ecbabe63dbab86a6440",
+          "bytes": 249085
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/libjpeg-turbo.tar.gz",
+      "sha256": "3b53b5a5472f189483391f3cfaa3f4281e32df7bc64c40b59e24e7db35427d73",
+      "bytes": 2514019,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--libjpeg-turbo.tar.gz.tar.gz.part000",
+          "sha256": "3b53b5a5472f189483391f3cfaa3f4281e32df7bc64c40b59e24e7db35427d73",
+          "bytes": 2514019
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/freetype.tar.gz",
+      "sha256": "4e9206449c37aed3532c67be54de4b06f5419b6ec8d61305ce40f620fff83cdc",
+      "bytes": 2517646,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--freetype.tar.gz.tar.gz.part000",
+          "sha256": "4e9206449c37aed3532c67be54de4b06f5419b6ec8d61305ce40f620fff83cdc",
+          "bytes": 2517646
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/libexpat.tar.gz",
+      "sha256": "888567e33c85784dffc3e9647975ef6519a5228599287d713612a572402cbab2",
+      "bytes": 8322151,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--libexpat.tar.gz.tar.gz.part000",
+          "sha256": "888567e33c85784dffc3e9647975ef6519a5228599287d713612a572402cbab2",
+          "bytes": 8322151
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/fribidi.tar.gz",
+      "sha256": "4820c2998cc74e855902adc5dec3d096905f2b5f56c21e7a69e85cfbe0b5625a",
+      "bytes": 1752185,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--fribidi.tar.gz.tar.gz.part000",
+          "sha256": "4820c2998cc74e855902adc5dec3d096905f2b5f56c21e7a69e85cfbe0b5625a",
+          "bytes": 1752185
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/glib.tar.gz",
+      "sha256": "08460d92346acd0560e3f9f86a6e0059928d40bd4b47c3d22e95ee21cc21131f",
+      "bytes": 9593587,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--glib.tar.gz.tar.gz.part000",
+          "sha256": "08460d92346acd0560e3f9f86a6e0059928d40bd4b47c3d22e95ee21cc21131f",
+          "bytes": 9593587
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/fontconfig.tar.gz",
+      "sha256": "58c8be66956d5a88cba19ddb4d24a101b8e8b7986a1293e37d74f83a0ebadd3a",
+      "bytes": 562742,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--fontconfig.tar.gz.tar.gz.part000",
+          "sha256": "58c8be66956d5a88cba19ddb4d24a101b8e8b7986a1293e37d74f83a0ebadd3a",
+          "bytes": 562742
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/pixman.tar.gz",
+      "sha256": "e3799fadcdd47bf6b1773e10d25504b7be0380a179b5ef586d47f15f5de5970b",
+      "bytes": 815829,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--pixman.tar.gz.tar.gz.part000",
+          "sha256": "e3799fadcdd47bf6b1773e10d25504b7be0380a179b5ef586d47f15f5de5970b",
+          "bytes": 815829
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/harfbuzz.tar.gz",
+      "sha256": "d3fcd07aa27e47a17452ac104d1e84dc2a5db1d3c470221615279666819b7642",
+      "bytes": 35776444,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--harfbuzz.tar.gz.tar.gz.part000",
+          "sha256": "d3fcd07aa27e47a17452ac104d1e84dc2a5db1d3c470221615279666819b7642",
+          "bytes": 35776444
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/pango.tar.gz",
+      "sha256": "787ba513cb5c23abda483cc8541bc30d0a9b6a935aff7d41ca5f9b7f11bf2c75",
+      "bytes": 2301744,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--pango.tar.gz.tar.gz.part000",
+          "sha256": "787ba513cb5c23abda483cc8541bc30d0a9b6a935aff7d41ca5f9b7f11bf2c75",
+          "bytes": 2301744
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/libffi.tar.gz",
+      "sha256": "ddffea92fea091a598539ff82b180268c81d74e6fe70345f1e8cd5108aacd835",
+      "bytes": 1391619,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--libffi.tar.gz.tar.gz.part000",
+          "sha256": "ddffea92fea091a598539ff82b180268c81d74e6fe70345f1e8cd5108aacd835",
+          "bytes": 1391619
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/text-deps/downloads/pcre2.tar.gz",
+      "sha256": "f46675d3d0d5d0d899c07b252ea1dd549b153f28346eb9628cf33eb46e3eb4f0",
+      "bytes": 2710042,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--text-deps--downloads--pcre2.tar.gz.tar.gz.part000",
+          "sha256": "f46675d3d0d5d0d899c07b252ea1dd549b153f28346eb9628cf33eb46e3eb4f0",
+          "bytes": 2710042
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/deps/sdl3",
+      "sha256": "b61a64549af46883e1639a2e9a59edfa7ccd94f25890558f694525b63783569d",
+      "bytes": 57289719,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--deps--sdl3.tar.gz.part000",
+          "sha256": "be46cac9697b5958411cf289931c4ea79c6de55bd6e284e4334e3a4f83db95df",
+          "bytes": 41943040
+        },
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--deps--sdl3.tar.gz.part001",
+          "sha256": "812f0250b20ed5481e144cf34e176824ed4c40df3e9dbcfc65a12aad0837d1b6",
+          "bytes": 15346679
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/deps/dxvk",
+      "sha256": "be838af30fc6e56993ca91049b8fffb167a7249883182b615efd012168b58d23",
+      "bytes": 122002359,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--deps--dxvk.tar.gz.part000",
+          "sha256": "fc2086397c3199adb433dbb1561d9b2b7835020f4ba2cfd6a36af8838f1e954f",
+          "bytes": 41943040
+        },
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--deps--dxvk.tar.gz.part001",
+          "sha256": "501ac84478279fee87ce8f9f028620834eb0a42a2e2a4904a2aecbeeb6b44e70",
+          "bytes": 41943040
+        },
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--deps--dxvk.tar.gz.part002",
+          "sha256": "07c7f2da97316cbd79ab99a662183e0d4ac217795b99156efb3fb33187f1815c",
+          "bytes": 38116279
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/deps/sse2neon",
+      "sha256": "6929c7ad89e0679c550e65d44e901a3d37722c9109cb13a7f27f7cd92eb34639",
+      "bytes": 1496856,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--deps--sse2neon.tar.gz.part000",
+          "sha256": "6929c7ad89e0679c550e65d44e901a3d37722c9109cb13a7f27f7cd92eb34639",
+          "bytes": 1496856
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/runtime/android/install",
+      "sha256": "c01e438ec921ab069d9b0236be8fef8354302f5f874ce478f36797cdf6f63c6d",
+      "bytes": 16587002,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--runtime--android--install.tar.gz.part000",
+          "sha256": "c01e438ec921ab069d9b0236be8fef8354302f5f874ce478f36797cdf6f63c6d",
+          "bytes": 16587002
+        }
+      ]
+    },
+    {
+      "target": "libV8",
+      "sha256": "8bfa5a05239bf94d778e0f0188055014258e05c7d9a317053945d63252d80bee",
+      "bytes": 3736339,
+      "parts": [
+        {
+          "file": "libV8.tar.gz.part000",
+          "sha256": "8bfa5a05239bf94d778e0f0188055014258e05c7d9a317053945d63252d80bee",
+          "bytes": 3736339
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/src/lib/common/androidarm64/libv8.cr.so",
+      "sha256": "cc618c8c8c0f6f744a195b53773c5971bac699820ef991aaf5430119bcef3269",
+      "bytes": 3667132,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--src--lib--common--androidarm64--libv8.cr.so.tar.gz.part000",
+          "sha256": "cc618c8c8c0f6f744a195b53773c5971bac699820ef991aaf5430119bcef3269",
+          "bytes": 3667132
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/src/lib/common/androidarm64/libv8_libbase.cr.so",
+      "sha256": "785291da4b8cd3d32c5e99a00a16517c6bbe1520007122b069114bfe74a95662",
+      "bytes": 39768,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--src--lib--common--androidarm64--libv8_libbase.cr.so.tar.gz.part000",
+          "sha256": "785291da4b8cd3d32c5e99a00a16517c6bbe1520007122b069114bfe74a95662",
+          "bytes": 39768
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/src/lib/common/androidarm64/libv8_libplatform.cr.so",
+      "sha256": "f6eb100ad39304080f33444fbd80f8337fc890ab48765fdb0c6dd8c377738b04",
+      "bytes": 29075,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--src--lib--common--androidarm64--libv8_libplatform.cr.so.tar.gz.part000",
+          "sha256": "f6eb100ad39304080f33444fbd80f8337fc890ab48765fdb0c6dd8c377738b04",
+          "bytes": 29075
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/src/lib/public/androidarm64/release/libprotobuf.a",
+      "sha256": "27de494895c6f968219a9a45a7d40665524098c0cdb8e1db3dfc8a65cb28c112",
+      "bytes": 3186154,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--src--lib--public--androidarm64--release--libprotobuf.a.tar.gz.part000",
+          "sha256": "27de494895c6f968219a9a45a7d40665524098c0cdb8e1db3dfc8a65cb28c112",
+          "bytes": 3186154
+        }
+      ]
+    },
+    {
+      "target": "CSGO-Source-Linux-20260928/src/lib/public/androidarm64/release/libcryptopp.a",
+      "sha256": "4a0bcfbbc8eb5f5fd93ee24be317579111efde136e6015b1239b2e7ae48d04b6",
+      "bytes": 10777799,
+      "parts": [
+        {
+          "file": "CSGO-Source-Linux-20260928--src--lib--public--androidarm64--release--libcryptopp.a.tar.gz.part000",
+          "sha256": "4a0bcfbbc8eb5f5fd93ee24be317579111efde136e6015b1239b2e7ae48d04b6",
+          "bytes": 10777799
+        }
+      ]
+    }
+  ]
+}

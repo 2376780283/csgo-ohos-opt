@@ -2126,7 +2126,13 @@ const char *V_GetFileExtension( const char *path )
 	// back up until a . or the start
 	//
 	while (src != path && *(src-1) != '.' )
+	{
+		// A dot in a parent directory (for example com.termux) is not a
+		// filename extension. Stop before crossing a path separator.
+		if ( PATHSEPARATOR( *(src-1) ) )
+			return NULL;
 		src--;
+	}
 
 	// check to see if the '.' is part of a pathname
 	if (src == path || PATHSEPARATOR( *src ) )

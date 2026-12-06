@@ -48,4 +48,4 @@ target_link_libraries(main PRIVATE
     "$<LINK_GROUP:RESCAN,source_vtf,source_bitmap,source_tier2,source_mathlib,source_tier1,source_interfaces>"
     source_vstdlib source_tier0 SDL3::SDL3 csgo_vulkan_probe dxvk_d3d9
     log dl)
-set_target_properties(main PROPERTIES CXX_VISIBILITY_PRESET hidden)
+set_target_properties(main PROPERTIES OUTPUT_NAME csgo_android CXX_VISIBILITY_PRESET hidden)

@@ -176,7 +176,15 @@ CFG_INC:=-I../../public -I../../common -I../../public/tier0 \
 	-I../../thirdparty/clang/include/ -I../../thirdparty/SDL2/
 
 
-CFLAGS=-std=c++11 -DMAKE_VPC -D_POSIX -DPOSIX -DGNUC -DNDEBUG $(CONFIG_DEPENDENT_FLAGS) -msse -mmmx -pipe -w -fPIC $(CFG_INC)
+HOST_ARCH := $(shell uname -m)
+HOST_SIMD_FLAGS :=
+ifneq ($(filter x86_64 i386 i686,$(HOST_ARCH)),)
+HOST_SIMD_FLAGS := -msse -mmmx
+endif
+CFLAGS=-std=c++11 -DMAKE_VPC -D_POSIX -DPOSIX -DGNUC -DNDEBUG $(CONFIG_DEPENDENT_FLAGS) $(HOST_SIMD_FLAGS) -pipe -w -fPIC $(CFG_INC)
+ifneq ($(filter aarch64 arm64,$(HOST_ARCH)),)
+CFLAGS += -I$(SRCROOT)/../runtime/android/deps/sse2neon
+endif
 ifneq ($(findstring clang,$(CXX)),)
 CFLAGS+= -Wno-c++11-narrowing
 else
@@ -207,7 +215,11 @@ CFLAGS+= -DCOMPILER_GCC
 # set, so if any of them change, the dependencies are re-made
 MAKEDEPEND=$(CXX) -M -MT $@ -MM $(CFLAGS) $< | sed -e 's@^\(.*\)\.o:@\1.d \1.o:@' > $(@:.o=.d)
 COMPILE=$(CXX) -c $(CFLAGS) -o $@ $<
-LINK=$(CXX) $(CONFIG_DEPENDENT_FLAGS)  -o "$(OUTFILE)" $(OBJS) -L/data/data/com.termux/files/usr/lib -liconv -landroid-glob -ldl -lpthread
+HOST_LIBS := -ldl -lpthread
+ifneq ($(findstring com.termux,$(PREFIX)),)
+HOST_LIBS += -L$(PREFIX)/lib -liconv -landroid-glob
+endif
+LINK=$(CXX) $(CONFIG_DEPENDENT_FLAGS) -o "$(OUTFILE)" $(OBJS) $(HOST_LIBS)
 
 ifeq "$(OS)" "Darwin"
 LINK+=-liconv -framework Foundation
@@ -222,6 +234,7 @@ endif
 all: $(OUTFILE) ../../devtools/bin/vpc$(EXE_POSTFIX)
 
 ../../devtools/bin/vpc$(EXE_POSTFIX) : $(OUTFILE)
+	$(MKDIR) -p ../../devtools/bin
 	cp "$(OUTFILE)" ../../devtools/bin/vpc$(EXE_POSTFIX)
 
 $(OUTFILE): Makefile $(OBJS)
