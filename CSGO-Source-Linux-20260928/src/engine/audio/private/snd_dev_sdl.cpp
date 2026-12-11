@@ -277,7 +277,6 @@ void CAudioDeviceSDLAudio::OpenWaveOut( void )
 	if (!m_devId)
 		SDLAUDIO_FAIL("SDL_OpenAudioDevice()");
 	
-
 	m_bSurround = obtained.channels >= 4;
 	m_bSurroundCenter = obtained.channels >= 6;
 
