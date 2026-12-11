@@ -61,7 +61,7 @@ def main():
     log = (output / "game.log").open("w")
     trace = (output / "commands.log").open("w")
     process = subprocess.Popen(
-        ["bash", str(script.with_name("run-linux.sh")), "-windowed", "-w", "1280", "-h", "720", "-nomobileui",
+        ["bash", str(script.with_name("run-linux.sh")), "-windowed", "-w", "1280", "-h", "720",
          "-nojoy", "-condebug", "-shaderapi", args.shaderapi,
          "-netconport", str(port), "-netconpassword", password,
          "+mat_antialias", "0", "+mat_vsync", "1", "+fps_max", "60",

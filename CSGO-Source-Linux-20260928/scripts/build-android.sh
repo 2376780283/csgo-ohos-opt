@@ -355,7 +355,6 @@ test_mobile() {
     local test_out="$variant/mobile-tests"
     mkdir -p "$test_out/classes" "$test_out/dex"
     local includes=(-I"$repo_dir/src/public" -I"$repo_dir/src/game/client/cstrike15")
-    node --check "$repo_dir/android/app/src/main/assets/mobile_ui/menu.js"
     for model in touch hud; do
         clang++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
             "${includes[@]}" "$repo_dir/android/tests/mobile_${model}_test.cpp" -o "$test_out/$model-host"
@@ -366,55 +365,6 @@ test_mobile() {
         "${adb[@]}" shell chmod 755 "/data/local/tmp/csgo-mobile-$model-test"
         "${adb[@]}" shell "/data/local/tmp/csgo-mobile-$model-test"
     done
-    python3 - "$repo_dir" <<'PY_MOBILE_ICONS'
-import os, pathlib, re, struct, sys, xml.etree.ElementTree as ET
-root = pathlib.Path(sys.argv[1])
-assets = root / 'android/app/src/main/assets/mobile_ui'
-source = (root / 'src/game/client/cstrike15/mobile/mobile_hud.h').read_text()
-icons = set(re.findall(r'\{"[^"]+", "[^"]+", "([^"]+)"\}', source))
-icons.update(re.findall(r'\b(?:b|prev|next|mode)\.icon = "([^"]+)"', source))
-local_icons = {name for name in icons if '/' not in name}
-stock_icons = icons - local_icons
-for name in sorted(local_icons):
-    icon = ET.parse(assets / 'icons' / (name + '.svg')).getroot()
-    assert icon.attrib.get('viewBox') == '0 0 64 64', name
-for name in ('base.xml', 'menu.xml'):
-    ET.parse(assets / name)
-assert ET.parse(assets / 'menu.xml').find("./snippets/snippet[@name='TouchButton']") is None
-assert 'id="TouchControls"' not in (assets / 'menu.xml').read_text()
-for name in stock_icons:
-    assert re.fullmatch(r'(equipment|ui)/[a-z0-9_]+', name), name
-# Retail assets live under materials/, although Panorama addresses them via
-# {images}. Check the actual directory index when the game's resources exist.
-retail = pathlib.Path(os.environ.get('CSGO_RESOURCE_SOURCE', str(root / 'runtime/csgo-2019'))) / 'csgo/pak01_dir.vpk'
-if retail.is_file():
-    with retail.open('rb') as archive:
-        magic, version, size = struct.unpack('<III', archive.read(12))
-        assert magic == 0x55aa1234 and version in (1, 2)
-        archive.seek(28 if version == 2 else 12)
-        tree = archive.read(size)
-    offset = 0
-    paths = set()
-    def cstring():
-        global offset
-        end = tree.index(0, offset)
-        value = tree[offset:end].decode()
-        offset = end + 1
-        return value
-    while (ext := cstring()):
-        while (directory := cstring()):
-            while (name := cstring()):
-                _, preload, _, _, _, terminator = struct.unpack_from('<IHHIIH', tree, offset)
-                assert terminator == 0xffff
-                offset += 18 + preload
-                paths.add(directory + '/' + name + '.' + ext)
-    for name in stock_icons:
-        assert 'materials/panorama/images/icons/' + name + '.svg' in paths, name
-    for name in re.findall(r'file://\{images\}/([^"\s]+)', (assets / 'menu.xml').read_text()):
-        assert 'materials/panorama/images/' + name in paths, name
-    print(f'MOBILE_RETAIL_ASSETS_PASS: {len(stock_icons)} original icons and menu images exist in VPK')
-print(f'MOBILE_ASSETS_PASS: {len(local_icons)} action SVG icons and Panorama XML')
-PY_MOBILE_ICONS
     javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -classpath "$android_jar" \
         -d "$test_out/classes" "$repo_dir/android/tests/TouchInput.java"
     "$build_tools/d8" --min-api "$api" --lib "$android_jar" --output "$test_out/dex" \
@@ -429,17 +379,8 @@ package_apk() {
     mkdir -p "$classes" "$dex" "$staging/lib/arm64-v8a" "$staging/assets/licenses"
     python3 "$build_tools_py" stage --config "$config" --ndk "$ndk"
     if [[ -d $repo_dir/android/app/src/main/assets ]]; then
-        cp -R "$repo_dir/android/app/src/main/assets/." "$staging/assets/"
+        rsync -a --exclude='/mobile_ui/' "$repo_dir/android/app/src/main/assets/" "$staging/assets/"
     fi
-    python3 - "$staging/assets/mobile_ui" <<'PY_MOBILE_ASSETS'
-import pathlib, sys
-root = pathlib.Path(sys.argv[1])
-for name in ('base.xml', 'menu.xml', 'menu.css', 'menu.js'):
-    if not (root / name).is_file():
-        raise SystemExit(f'Missing mobile UI asset: {name}')
-names = sorted(p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file() and p.name != 'manifest.txt')
-(root / 'manifest.txt').write_text('\n'.join(names) + '\n')
-PY_MOBILE_ASSETS
     python3 - "$staging/AndroidManifest.xml" "$package" <<'PY_MANIFEST'
 import pathlib, sys
 path, package = pathlib.Path(sys.argv[1]), sys.argv[2]

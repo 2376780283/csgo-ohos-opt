@@ -94,9 +94,6 @@
 #include "panorama/source2/ipanoramaui.h"
 #include "panorama/ui_root.h"
 #include "panorama/csgo_mainmenu.h"
-#if defined(LINUX)
-#include "mobile/mobile_gameui.h"
-#endif
 #include "panorama/hud/csgo_hud.h"
 #include "panorama/ui_popup_manager.h"
 #include "panorama/csgo_dialog_variable_handlers.h"
@@ -289,9 +286,6 @@ CGameUI::~CGameUI()
 //-----------------------------------------------------------------------------
 void CGameUI::Initialize( CreateInterfaceFn factory )
 {
-#if defined(LINUX)
-    MobileUIInitialize(factory);
-#endif
 	MEM_ALLOC_CREDIT();
 	ConnectTier1Libraries( &factory, 1 );
 	ConnectTier2Libraries( &factory, 1 );
@@ -518,12 +512,6 @@ void CGameUI::CreateGameSpecificUI()
 	if ( m_arrPanoramaWindows.Count() > 0 )
 		return;
 
-#if defined(LINUX)
-    const bool mobile=MobileUIEnabled();
-    if(mobile) g_pFullFileSystem->AddSearchPath(getenv("CSGO_MOBILE_UI_PATH"),"GAME",PATH_ADD_TO_HEAD);
-#else
-    const bool mobile=false;
-#endif
 
 	// We explicitly DISALLOW starting jobs immediately because Panorama
 	// implies V8, which uses exception handlers, which kill our
@@ -553,15 +541,6 @@ void CGameUI::CreateGameSpecificUI()
 
 	for ( const SCSGOPanoramaWindowInfo &windowInfo : k_windowInfos )
 	{
-		// The partner source omits the lobby/chat panels required by the retail
-		// main menu. Local development uses the console while keeping the HUD.
-		if ( !mobile && CommandLine()->FindParm( "-nosteam" ) && windowInfo.nPriority == PANORAMA_GAME_VIEW_PRIORITY_MAINMENU )
-			continue;
-        // Keep the retail loading screen. The intro movie still needs video
-        // panels this offline build does not ship.
-        if(mobile && windowInfo.nPriority==PANORAMA_GAME_VIEW_PRIORITY_INTROMOVIE)
-            continue;
-
 		int nWd, nHt;
 		materials->GetBackBufferDimensions( nWd, nHt );
 		// Note - Currently all top level window will use the same input context (created in CPanoramaEngineHandler::Init())
@@ -578,20 +557,6 @@ void CGameUI::CreateGameSpecificUI()
         if ( !pRootPanel->UIPanel()->BLoadLayout( layout ) )
 			return;
 	}
-
-	if ( mobile )
-	{
-		int width, height;
-		materials->GetBackBufferDimensions( width, height );
-		panorama::IUIWindow *window = panorama::UIEngine()->CreateNewUILayerWindow( 0, 0, width, height, false, false, false, true, "MobileTouchOverlay", gameuifuncs->GetPanoramaInputContext() );
-		window->SetWindowPriority( PANORAMA_GAME_VIEW_PRIORITY_MAINMENU + 1 );
-		panorama::IUIPanelClient *root = (panorama::IUIPanelClient *)gameuifuncs->AddPanoramaView( "MobileTouchOverlay", window );
-		m_arrPanoramaWindows.AddToTail( window );
-		root->UIPanel()->BLoadLayout( "file://{resources}/mobile/base.xml" );
-	}
-
-	if ( !mobile && CommandLine()->FindParm( "-nosteam" ) )
-		GameConsole().Activate();
 
 	//g_pInputSystem->SetMouseCursorVisible(true);
 #endif
@@ -957,13 +922,6 @@ bool CGameUI::IsIntroMovieEnabled()
 //-----------------------------------------------------------------------------
 void CGameUI::OnGameUIActivated()
 {
-	if ( CommandLine()->FindParm( "-nosteam" )
-#if defined(LINUX)
-         && !MobileUIEnabled()
-#endif
-       )
-		GameConsole().Activate();
-
 	bool bWasActive = m_bActivatedUI;
 	m_bActivatedUI = true;
 
@@ -1053,9 +1011,6 @@ void CGameUI::OnGameUIHidden()
 //-----------------------------------------------------------------------------
 void CGameUI::RunFrame()
 {
-#if defined(LINUX)
-    MobileUIFrame();
-#endif
 	if ( IsGameConsole() && m_bOpenProgressOnStart )
 	{
 		StartProgressBar();
@@ -1289,9 +1244,6 @@ extern ConVar devCheatSkipInputLocking;
 //-----------------------------------------------------------------------------
 void CGameUI::OnLevelLoadingFinished(bool bError, const char *failureReason, const char *extendedReason)
 {
-#if defined(LINUX)
-    if(bError) MobileUILoadFailure(failureReason);
-#endif
 #ifdef PANORAMA_ENABLE
 	if ( m_bPanoramaEnabled )
 	{
@@ -1363,9 +1315,6 @@ void CGameUI::OnLevelLoadingFinished(bool bError, const char *failureReason, con
 //-----------------------------------------------------------------------------
 bool CGameUI::UpdateProgressBar(float progress, const char *statusText, bool showDialog )
 {
-#if defined(LINUX)
-    MobileUILoadProgress(progress,statusText);
-#endif
 #ifdef PANORAMA_ENABLE
 	if ( m_bPanoramaEnabled )
 	{

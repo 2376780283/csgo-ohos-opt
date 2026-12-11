@@ -131,7 +131,6 @@ private:
 
 	panorama::CGameInputCapture m_Capture;
 #if defined(LINUX)
-	bool m_bMobilePointerMenu = false;
 	void HoldMobilePointerMenu( bool hold );
 #endif
 };

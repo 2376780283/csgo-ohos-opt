@@ -1,4 +1,4 @@
-//========= Copyright © Valve Corporation, All rights reserved. ============//
+//========= Copyright ï¿½ Valve Corporation, All rights reserved. ============//
 //
 // Purpose:  Panorama menu for selecting team
 //
@@ -53,10 +53,6 @@ protected:
 
 	panorama::CPanelPtr< panorama::CCountdown > m_pTimer;
 	panorama::CGameInputCapture m_Capture;
-#if defined(LINUX)
-	bool m_bMobilePointerMenu = false;
-#endif
-
 	CUtlString m_strCTModel;
 	CUtlString m_strTModel;
 };

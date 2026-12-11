@@ -1,4 +1,4 @@
-//========= Copyright © Valve Corporation, All rights reserved. ============//
+//========= Copyright ï¿½ Valve Corporation, All rights reserved. ============//
 //
 // Purpose:  Panorama menu for selecting team
 //
@@ -21,35 +21,6 @@
 
 extern IGameTypes *g_pGameTypes;
 using namespace panorama;
-
-#if defined(LINUX)
-extern void MobileUIAdjustPointerMenu( int delta );
-static void HoldMobilePointerMenu( bool hold, bool &held )
-{
-	if ( held == hold )
-		return;
-	held = hold;
-	MobileUIAdjustPointerMenu( hold ? 1 : -1 );
-}
-
-// Retail teamselect.js calls MyPersonaAPI.GetXuid(), which this tree does not
-// expose. That throws inside onactivate, so the buttons draw but never join.
-static void BindOfflineTeamButtons( CCSGO_TeamSelectMenu *menu )
-{
-	struct Item { const char *id; const char *command; };
-	const Item items[] = {
-		{ "BtnSelectTeam-TERRORIST", "jointeam 2 1" },
-		{ "BtnSelectTeam-CT", "jointeam 3 1" },
-		{ "TeamSelectSpectate", "jointeam 1 1" },
-		{ "TeamSelectAuto", "jointeam 0 1" },
-	};
-	for ( const Item &item : items )
-	{
-		if ( CPanel2D *button = menu->FindChildTraverse( item.id ) )
-			button->SetOnActivateEvent( CFmtStr( "GameInterfaceAPI.ConsoleCommand('%s');", item.command ) );
-	}
-}
-#endif
 
 REGISTER_PANEL2D_FACTORY( CCSGO_TeamSelectMenu, CSGOTeamSelectMenu );
 
@@ -96,9 +67,6 @@ void CCSGO_TeamSelectMenu::ReloadLayout()
 
 CCSGO_TeamSelectMenu::~CCSGO_TeamSelectMenu()
 {
-#if defined(LINUX)
-	HoldMobilePointerMenu( false, m_bMobilePointerMenu );
-#endif
 	GameUI().UnregisterGameUIStateListener( this );
 }
 
@@ -246,11 +214,6 @@ bool CCSGO_TeamSelectMenu::Show( bool bShow )
 		C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, "Music.StopSelection" );
 	}
 
-#if defined(LINUX)
-	if ( bShow )
-		BindOfflineTeamButtons( this );
-	HoldMobilePointerMenu( bShow, m_bMobilePointerMenu );
-#endif
 	return false;
 }
 

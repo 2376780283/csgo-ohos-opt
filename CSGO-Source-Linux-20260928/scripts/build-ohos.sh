@@ -130,7 +130,7 @@ build_napi() {
 # ── 阶段 3: 复制游戏资源到 HAP rawfile ────────────────────────
 # 布局：rawfile/csgo/ = Source 游戏根（对应沙箱 files/csgo，引擎 -basedir 此目录），
 # 其下必须有 csgo/ 子目录（引擎 -game csgo → <basedir>/csgo/gameinfo.txt）、
-# platform/、dxvk.conf（CWD=游戏根被 DXVK 读取）、mobile_ui/（引擎触控 UI 资产）。
+# platform/、dxvk.conf（CWD=游戏根被 DXVK 读取）。
 # 顺序：boot 先、overlay 后覆盖（与 CSNO 装机顺序一致）。
 stage_resources() {
     echo "[csgo-ohos] Staging game resources..."
@@ -170,20 +170,6 @@ stage_resources() {
         mkdir -p "$rawfile/csgo/fontconfig"
         cp -p "$fc_src" "$rawfile/csgo/fontconfig/fonts.conf"
         echo "[csgo-ohos]   fontconfig/fonts.conf packaged"
-    fi
-
-    # mobile_ui（引擎内建触控 UI 的资产包）：安卓从 APK assets 读，OHOS 由 ArkTS
-    # 解包到沙箱 files/csgo/mobile_ui，引擎从 ResourceRoot/mobile_ui 读
-    local mobile_ui="$source_root/android/app/src/main/assets/mobile_ui"
-    if [[ -d "$mobile_ui" ]]; then
-        rm -rf "$rawfile/csgo/mobile_ui"
-        cp -R "$mobile_ui" "$rawfile/csgo/mobile_ui"
-        # 生成 manifest.txt（与安卓打包一致的相对路径清单，供引擎逐文件提取）
-        ( cd "$rawfile/csgo/mobile_ui" && find . -type f ! -name manifest.txt \
-            | sed 's|^\./||' | sort > manifest.txt )
-        echo "[csgo-ohos]   mobile_ui packaged ($(wc -l < "$rawfile/csgo/mobile_ui/manifest.txt") assets)"
-    else
-        echo "[csgo-ohos]   WARNING: mobile_ui assets missing - engine touch UI will fail"
     fi
 
     echo "[csgo-ohos] Resource staging complete ($(find "$rawfile" -type f | wc -l) files)."

@@ -45,19 +45,9 @@ export SteamAppId=730
 # Use SteamOS's PulseAudio interface from Distrobox. The native OpenAL
 # PipeWire backend fails to connect here and aborts during D-Bus shutdown.
 export ALSOFT_DRIVERS="${ALSOFT_DRIVERS:-pulse}"
-# Same mobile menu the phone uses. Copied every launch so style edits do not need a client rebuild.
-# -nomobileui returns to the console entry. The APK still packages these files only when Android is rebuilt.
-ui_src="$repo_dir/android/app/src/main/assets/mobile_ui"
-ui_root="$repo_dir/runtime/linux-sdl3/mobile-ui/panorama/mobile"
-mkdir -p "$ui_root"
-for ui_name in base.xml menu.xml menu.css menu.js; do
-    [[ -f $ui_src/$ui_name ]] || { echo "Missing mobile UI asset: $ui_src/$ui_name" >&2; exit 1; }
-done
-cp -a --reflink=auto "$ui_src/." "$ui_root/"
-export CSGO_MOBILE_UI_PATH="$repo_dir/runtime/linux-sdl3/mobile-ui"
 launch_args=(-insecure -novid)
 case ${CSGO_USE_STEAM:-0} in
-    0) launch_args+=(-nosteam -console) ;;
+    0) launch_args+=(-nosteam) ;;
     1) ;;
     *) echo 'CSGO_USE_STEAM must be 0 or 1.' >&2; exit 2 ;;
 esac

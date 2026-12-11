@@ -101,7 +101,7 @@ def install_retail_fallback(game):
     for path in root.rglob('*'):
         if path.suffix in ('.js', '.xml'):
             apis.update(re.findall(r'\b([A-Za-z]\w*API)\s*\.', path.read_text(errors='replace')))
-    template = Path(__file__).resolve().parents[1] / 'android/app/src/main/assets/mobile_ui/retail_fallback.js'
+    template = Path(__file__).resolve().parent / 'android_retail_fallback.js'
     fallback = root / 'scripts/android_retail_fallback.js'
     maps = sorted(p.stem for p in (game / 'maps').glob('*.bsp')
                   if re.fullmatch(r'[A-Za-z0-9_]+', p.stem))

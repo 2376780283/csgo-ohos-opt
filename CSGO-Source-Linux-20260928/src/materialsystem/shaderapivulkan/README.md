@@ -223,7 +223,7 @@ From the repository root (scripts enter Distrobox `dev`):
 ```sh
 bash scripts/build-vulkan-module.sh
 bash scripts/run-linux.sh -shaderapi shaderapivulkan_client.so \
-  -nomobileui -windowed -w 1280 -h 720 +mat_queue_mode 0 +map de_dust2
+  -windowed -w 1280 -h 720 +mat_queue_mode 0 +map de_dust2
 python3 scripts/test-linux-renderer.py --shaderapi shaderapivulkan_client.so \
   --validation --output runtime/vulkan/validation/game-native
 

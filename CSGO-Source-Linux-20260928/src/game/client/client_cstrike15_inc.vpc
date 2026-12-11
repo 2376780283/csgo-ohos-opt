@@ -807,8 +807,6 @@ $Project "$PROJNAME"
 
 				$File "cstrike15/panorama/csgo_mainmenu.cpp"
 				$File "cstrike15/panorama/csgo_mainmenu.h"
-				$File "cstrike15/mobile/mobile_gameui.cpp" [$ANDROIDALL || ($LINUX && !$DEDICATED)]
-				$File "cstrike15/mobile/mobile_gameui.h" [$ANDROIDALL || ($LINUX && !$DEDICATED)]
 				$File "cstrike15/mobile/mobile_touch.h" [$ANDROIDALL || ($LINUX && !$DEDICATED)]
 				$File "cstrike15/mobile/mobile_hud.h" [$ANDROIDALL || ($LINUX && !$DEDICATED)]
 

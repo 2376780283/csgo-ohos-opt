@@ -94,19 +94,7 @@ def read_elf(path, readelf):
             "soname": soname[1] if soname else None, "build_id": build_id[1] if build_id else None}
 
 
-def validate_mobile_layout(path):
-    root = ET.parse(path).getroot()
-    for snippet in root.findall("./snippets/snippet"):
-        panels = list(snippet)
-        if len(panels) != 1 or panels[0].get("id"):
-            raise RuntimeError(
-                f"{path}: Panorama snippet {snippet.get('name', '<unnamed>')} must contain "
-                "exactly one root panel without an id; place named controls inside it.")
-
-
 def stage(config, ndk):
-    for path in sorted((ROOT / "android/app/src/main/assets/mobile_ui").glob("*.xml")):
-        validate_mobile_layout(path)
     variant = OUT / config
     record = json.loads((variant / "engine-build.json").read_text())
     if record["configuration"] != config or record["source_id"] != source_id():

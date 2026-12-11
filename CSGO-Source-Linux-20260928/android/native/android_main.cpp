@@ -37,10 +37,8 @@ int runSourceEngine(int argc, char **argv, const char *resourceRoot, const char 
 
 namespace {
 #ifdef __OHOS__
-// OHOS 沙箱的真实路径因设备/版本而异（haps/entry 视图 vs 物理路径），且
-// CSGO_OHOS_GAME_ROOT 依赖 ArkTS 侧 setenv 的时序，不能盲信。按优先级收集
-// 候选根，取第一个能读到随包资源哨兵（mobile_ui/manifest.txt 或
-// csgo/gameinfo.txt）的；全不达标时退回首选候选并把失败留给显式报错。
+// OHOS sandbox paths vary by device and API view. Probe candidate roots for
+// the game directory marker before falling back to the preferred path.
 std::string& OhosResourceRoot()
 {
     static std::string cached;
@@ -53,8 +51,7 @@ std::string& OhosResourceRoot()
         if (sdlPath && *sdlPath)
         {
             candidates.emplace_back(std::string(sdlPath) + "/csgo");
-            // SDL 返回应用级目录（…/el2/base/files），ArkTS filesDir 是 HAP 级
-            // （…/el2/base/haps/entry/files）：同一存储的另一视图，两处都探测。
+            // SDL returns the app-level files path; ArkTS may expose the HAP-level view.
             std::string hapView(sdlPath);
             const std::string marker = "/el2/base/files";
             const size_t at = hapView.find(marker);
@@ -64,9 +61,7 @@ std::string& OhosResourceRoot()
         }
         candidates.emplace_back("/data/app/el2/100/base/com.csgosource.ohos/haps/entry/files/csgo");
         auto looksLikeGameRoot = [](const std::string& root) {
-            std::ifstream probe(root + "/mobile_ui/manifest.txt", std::ios::binary);
-            if (probe.good()) return true;
-            probe.open(root + "/csgo/gameinfo.txt", std::ios::binary);
+            std::ifstream probe(root + "/csgo/gameinfo.txt", std::ios::binary);
             return probe.good();
         };
         for (const auto& candidate : candidates)
@@ -445,84 +440,6 @@ void initializePaths(bool sourceResources) {
     fs::create_directories(cache, error);
     if (error) throw std::runtime_error("Cannot create game cache: " + error.message());
     setenv("DXVK_STATE_CACHE_PATH", cache.c_str(), 1);
-    // UI assets ship with the executable. Extract into the app's private storage,
-    // then mount this small overlay without modifying the user's retail code.pbin.
-    // Android read these from APK assets via SDL's asset fallback; on OHOS the
-    // assets live under the game root (extracted from HAP rawfile by ArkTS),
-    // so resolve mobile_ui/ against ResourceRoot explicitly.
-#ifdef __OHOS__
-    const auto uiAssets = fs::path(ResourceRoot()) / "mobile_ui";
-#else
-    const auto uiAssets = fs::path("mobile_ui");
-#endif
-    const auto uiRoot = fs::path(
-#ifdef __OHOS__
-        SDL_GetOpenHarmonyInternalStoragePath()
-#else
-        SDL_GetAndroidInternalStoragePath()
-#endif
-    ) / "mobile-ui";
-    fs::create_directories(uiRoot / "panorama/mobile", error);
-    if (error) throw std::runtime_error("Cannot create mobile UI directory: " + error.message());
-    // SDL_LoadFile 在 OHOS 后端对绝对路径解析失败（它把路径交给 rawfile
-    // AssetManager 处理），改用直接文件读取。
-    auto LoadLocalFile = [](const std::string &path, size_t *outSize) -> void * {
-#ifndef __OHOS__
-        return SDL_LoadFile(path.c_str(), outSize);
-#else
-        std::ifstream file(path, std::ios::binary);
-        if (!file)
-        {
-            fprintf(stderr, "CSGO_TRACE: LoadLocalFile FAILED path=%s errno=%d\n", path.c_str(), errno);
-            return nullptr;
-        }
-        file.seekg(0, std::ios::end);
-        std::streamoff size = file.tellg();
-        file.seekg(0, std::ios::beg);
-        if (size < 0) return nullptr;
-        auto *data = static_cast<void *>(new char[static_cast<size_t>(size) + 1]);
-        file.read(static_cast<char *>(data), size);
-        static_cast<char *>(data)[size] = '\0';
-        if (outSize) *outSize = static_cast<size_t>(size);
-        return data;
-#endif
-    };
-    auto FreeLocalFile = [](void *data) {
-#ifdef __OHOS__
-        delete[] static_cast<char *>(data);
-#else
-        SDL_free(data);
-#endif
-    };
-    size_t manifestLength = 0;
-    void *manifestData = LoadLocalFile((uiAssets / "manifest.txt").string(), &manifestLength);
-    if (!manifestData)
-        throw std::runtime_error("Missing packaged mobile UI manifest: " + (uiAssets / "manifest.txt").string()
-            + " (errno " + std::to_string(errno) + ")");
-    std::istringstream manifest(std::string(static_cast<const char *>(manifestData), manifestLength));
-    FreeLocalFile(manifestData);
-    std::string name;
-    while (std::getline(manifest, name)) {
-        if (name.empty()) continue;
-        const fs::path relative(name);
-        if (relative.is_absolute() || relative.lexically_normal() != relative || name.find("..") != std::string::npos)
-            throw std::runtime_error("Invalid packaged mobile UI path");
-        const std::string asset = (uiAssets / name).string();
-        size_t length = 0;
-        void *data = LoadLocalFile(asset, &length);
-        if (!data) throw std::runtime_error("Missing packaged UI asset: " + asset);
-        const auto path = uiRoot / "panorama/mobile" / name;
-        fs::create_directories(path.parent_path(), error);
-        if (error) { SDL_free(data); throw std::runtime_error("Cannot create mobile UI asset directory"); }
-        const auto temporary = path.string() + ".tmp";
-        FILE *file = fopen(temporary.c_str(), "wb");
-        bool saved = file && fwrite(data, 1, length, file) == length;
-        if (file && fclose(file) != 0) saved = false;
-        FreeLocalFile(data);
-        if (!saved || rename(temporary.c_str(), path.c_str()) != 0)
-            throw std::runtime_error("Cannot update mobile UI asset: " + path.string());
-    }
-    setenv("CSGO_MOBILE_UI_PATH", uiRoot.c_str(), 1);
     const auto fontCache = fs::path(
 #ifdef __OHOS__
         SDL_GetOpenHarmonyInternalStoragePath()

@@ -75,17 +75,6 @@ namespace
 
 using namespace panorama;
 
-#if defined(LINUX)
-extern void MobileUIAdjustPointerMenu( int delta );
-void CCSGO_BuyMenu::HoldMobilePointerMenu( bool hold )
-{
-	if ( m_bMobilePointerMenu == hold )
-		return;
-	m_bMobilePointerMenu = hold;
-	MobileUIAdjustPointerMenu( hold ? 1 : -1 );
-}
-#endif
-
 CCSGO_BuyMenu::CCSGO_BuyMenu( CPanel2D *pParent, const char *pchID )
 	: CPanel2D( pParent, pchID )
 	, m_Capture( this, "BuyMenu", k_EGameInputShareMouse| k_EGameInputUIEnableKeyInput )
@@ -120,9 +109,6 @@ CCSGO_BuyMenu::CCSGO_BuyMenu( CPanel2D *pParent, const char *pchID )
 CCSGO_BuyMenu::~CCSGO_BuyMenu()
 {
 	if ( s_pPriceDebugMenu == this ) s_pPriceDebugMenu = nullptr;
-#if defined(LINUX)
-	HoldMobilePointerMenu( false );
-#endif
 }
 
 // Only listening to most events when the buy menu is visible
@@ -880,9 +866,6 @@ bool CCSGO_BuyMenu::CloseBuyMenu( void )
 	if( g_pInputSystem  )
 		g_pInputSystem->SetSteamControllerMode( NULL, this );
 	m_Capture.Disable();
-#if defined(LINUX)
-	HoldMobilePointerMenu( false );
-#endif
 
 	return true;
 }
@@ -917,9 +900,6 @@ bool CCSGO_BuyMenu::OpenBuyMenu()
 	SetFocus();
 
 	m_Capture.Enable();
-#if defined(LINUX)
-	HoldMobilePointerMenu( true );
-#endif
 
 	// hide other wheels-- needed if we close the menu without calling CloseBuyMenu, like in a f7 reload
 	for ( int i = 0; i < k_eCategoryCount; ++i )

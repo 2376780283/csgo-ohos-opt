@@ -9,9 +9,6 @@
 
 
 #include "cbase.h"
-#if defined(LINUX) && defined(CSTRIKE15)
-#include "cstrike15/mobile/mobile_gameui.h"
-#endif
 #include "kbutton.h"
 #include "usercmd.h"
 #include "in_buttons.h"
@@ -1298,9 +1295,6 @@ void CInput::ControllerMove( int nSlot, float frametime, CUserCmd *cmd )
 	JoyStickMove( frametime, cmd);
 
 	SteamControllerMove( frametime, cmd );
-#if defined(LINUX) && defined(CSTRIKE15)
-    MobileUIMove(cmd);
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1532,9 +1526,6 @@ void CInput::CreateMove ( int sequence_number, float input_sample_frametime, boo
 	cmd->buttons = GetButtonBits( true );
 #endif
 
-#if defined(LINUX) && defined(CSTRIKE15)
-    if(active)cmd->buttons |= MobileUIButtons(cmd);
-#endif
 
 	// Using joystick?
 #ifdef SIXENSE
