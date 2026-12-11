@@ -26,6 +26,9 @@ public:
 		m_nReadBuffer = m_nWriteBuffer = 0;
 		m_nPartialRead = 0;
 		m_bAudioStarted = false;
+#if defined( USE_SDL3 )
+		m_stream = nullptr;
+#endif
 		V_memset( m_pBuffer, 0, sizeof( m_pBuffer ) );
 	};
 
@@ -100,6 +103,12 @@ CAudioSDL::~CAudioSDL()
 #if defined( USE_SDL3 )
 static void AudioCallback( void *userdata, SDL_AudioStream *stream, int additionalBytes, int )
 {
+	static bool callbackLogged = false;
+	if ( !callbackLogged )
+	{
+		fprintf(stderr, "ANDROID_AUDIO: stream callback running additional-bytes=%d\n", additionalBytes);
+		callbackLogged = true;
+	}
 	CAudioSDL *dev = static_cast<CAudioSDL *>(userdata);
 	Uint8 buffer[4096];
 	while ( additionalBytes > 0 )
@@ -152,10 +161,15 @@ bool CAudioSDL::Init( const audio_device_init_params_t &params )
 	m_stream = SDL_OpenAudioDeviceStream(selected, &m_deviceSpec, AudioCallback, this);
 	if ( !m_stream )
 	{
-		Warning("SDL3 audio device failed: %s\n", SDL_GetError());
+		Warning("ANDROID_AUDIO: SDL_OpenAudioDeviceStream failed: %s\n", SDL_GetError());
 		return false;
 	}
 	m_nDeviceID = SDL_GetAudioStreamDevice(m_stream);
+	fprintf(stderr, "ANDROID_AUDIO: opened stream=%p device=%u name=%s driver=%s rate=%d channels=%u\n",
+		(void *)m_stream, (unsigned)m_nDeviceID,
+		SDL_GetAudioDeviceName(m_nDeviceID) ? SDL_GetAudioDeviceName(m_nDeviceID) : "(null)",
+		SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "(null)",
+		m_deviceSpec.freq, (unsigned)m_deviceSpec.channels);
 #else
 	int nDeviceCount = SDL_GetNumAudioDevices( 0 );
 	if ( !nDeviceCount )
@@ -251,9 +265,12 @@ bool CAudioSDL::Init( const audio_device_init_params_t &params )
 #if defined( USE_SDL3 )
 	if ( !SDL_ResumeAudioStreamDevice(m_stream) )
 	{
+		Warning("ANDROID_AUDIO: initial stream resume failed: %s\n", SDL_GetError());
 		Shutdown();
 		return false;
 	}
+	fprintf(stderr, "ANDROID_AUDIO: initial stream resumed device-paused=%d\n",
+		SDL_AudioDevicePaused(m_nDeviceID));
 #else
 	SDL_PauseAudioDevice( m_nDeviceID, 0 );
 #endif
@@ -359,11 +376,15 @@ void CAudioSDL::WaitForComplete()
 void CAudioSDL::UpdateFocus( bool bWindowHasFocus )
 {
 #if defined( USE_SDL3 )
-	if ( !m_stream ) return;
-	if ( bWindowHasFocus || m_savedParams.m_bPlayEvenWhenNotInFocus )
-		SDL_ResumeAudioStreamDevice(m_stream);
-	else
-		SDL_PauseAudioStreamDevice(m_stream);
+	if ( !m_stream )
+	{
+		fprintf(stderr, "ANDROID_AUDIO: focus update=%d but stream is null\n", bWindowHasFocus);
+		return;
+	}
+	const bool shouldPlay = bWindowHasFocus || m_savedParams.m_bPlayEvenWhenNotInFocus;
+	const bool ok = shouldPlay ? SDL_ResumeAudioStreamDevice(m_stream) : SDL_PauseAudioStreamDevice(m_stream);
+	fprintf(stderr, "ANDROID_AUDIO: focus=%d play=%d result=%d device-paused=%d error=%s\n",
+		bWindowHasFocus, shouldPlay, ok, SDL_AudioDevicePaused(m_nDeviceID), ok ? "" : SDL_GetError());
 #endif
 }
 

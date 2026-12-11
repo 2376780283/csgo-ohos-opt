@@ -1081,6 +1081,10 @@ void S_Init( void )
 	}
 
 	DevMsg( "Sound Initialization: Start\n" );
+#if defined( ANDROID )
+	fprintf(stderr, "ANDROID_AUDIO: S_Init entered dedicated=%d nosound=%d\n",
+		sv.IsDedicated(), CommandLine()->CheckParm( "-nosound" ) != 0);
+#endif
 
 	// KDB: init sentence array
 	TRACEINIT( VOX_Init(), VOX_Shutdown() );	
@@ -1172,6 +1176,11 @@ void S_Init( void )
 
 	g_ActiveChannels.Init();
 	S_Startup();
+#if defined( ANDROID )
+	fprintf(stderr, "ANDROID_AUDIO: S_Startup complete device=%p active=%d rate=%d\n",
+		(void *)g_AudioDevice, g_AudioDevice ? g_AudioDevice->IsActive() : 0,
+		g_AudioDevice ? g_AudioDevice->SampleRate() : 0);
+#endif
 
 	MIX_InitAllPaintbuffers();
 

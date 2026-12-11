@@ -191,6 +191,7 @@ class CSDL3Mgr final : public CBaseAppSystem<ILauncherMgr>, public IMobileInputS
         // SDL3 sends application lifecycle events only to event watchers.
         if ( event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_FOREGROUND )
         {
+            fprintf(stderr, "ANDROID_LIFECYCLE: %s\n", event->type == SDL_EVENT_WILL_ENTER_BACKGROUND ? "background" : "foreground");
             CCocoaEvent translated = {};
             translated.m_EventType = CocoaEvent_AppActivate;
             translated.m_ModifierKeyMask = event->type == SDL_EVENT_DID_ENTER_FOREGROUND;
@@ -678,6 +679,7 @@ public:
             }
             case SDL_EVENT_WINDOW_FOCUS_LOST:
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                fprintf(stderr, "ANDROID_FOCUS: %s\n", event.type == SDL_EVENT_WINDOW_FOCUS_GAINED ? "gained" : "lost");
                 translated.m_EventType = CocoaEvent_AppActivate;
                 translated.m_ModifierKeyMask = event.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
                 m_hasFocus = event.type == SDL_EVENT_WINDOW_FOCUS_GAINED;

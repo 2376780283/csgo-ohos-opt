@@ -316,6 +316,10 @@ GameMessageHandler_t g_GameMessageHandlers[] =
 
 void CGame::AppActivate( bool fActive )
 {
+#if defined( ANDROID )
+	printf("ANDROID_ACTIVATE: requested=%d active-before=%d minimized=%d\n",
+		fActive, IsActiveApp(), m_hWindow ? !!(SDL_GetWindowFlags(m_hWindow) & SDL_WINDOW_MINIMIZED) : 0);
+#endif
 	// If text mode, force it to be active.
 	if ( g_bTextMode )
 	{
@@ -389,6 +393,10 @@ void CGame::AppActivate( bool fActive )
 	}
 #endif // DEDICATED
 	SetActiveApp( fActive );
+#if defined( ANDROID )
+	S_UpdateWindowFocus( fActive );
+	printf("ANDROID_ACTIVATE: active-after=%d\n", IsActiveApp());
+#endif
 
 	// Allow queueing of activation events
 	SetCanPostActivateEvents( true );
