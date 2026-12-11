@@ -94,6 +94,11 @@
 #include "panorama/source2/ipanoramaui.h"
 #include "panorama/ui_root.h"
 #include "panorama/csgo_mainmenu.h"
+#if defined(ANDROID)
+#include "inputsystem/mobileinput.h"
+#include "appframework/ilaunchermgr.h"
+static IMobileInputSource *s_pMobileInput = NULL;
+#endif
 #include "panorama/hud/csgo_hud.h"
 #include "panorama/ui_popup_manager.h"
 #include "panorama/csgo_dialog_variable_handlers.h"
@@ -286,6 +291,10 @@ CGameUI::~CGameUI()
 //-----------------------------------------------------------------------------
 void CGameUI::Initialize( CreateInterfaceFn factory )
 {
+#if defined(ANDROID)
+	ILauncherMgr *launcher = static_cast<ILauncherMgr *>( factory( SDLMGR_INTERFACE_VERSION, NULL ) );
+	s_pMobileInput = launcher ? static_cast<IMobileInputSource *>( launcher->QueryInterface( MOBILE_INPUT_INTERFACE_VERSION ) ) : NULL;
+#endif
 	MEM_ALLOC_CREDIT();
 	ConnectTier1Libraries( &factory, 1 );
 	ConnectTier2Libraries( &factory, 1 );
@@ -922,6 +931,9 @@ bool CGameUI::IsIntroMovieEnabled()
 //-----------------------------------------------------------------------------
 void CGameUI::OnGameUIActivated()
 {
+#if defined(ANDROID)
+	if ( s_pMobileInput ) s_pMobileInput->SetTouchMode( MOBILE_TOUCH_UI );
+#endif
 	bool bWasActive = m_bActivatedUI;
 	m_bActivatedUI = true;
 
@@ -979,6 +991,9 @@ void CGameUI::OnGameUIActivated()
 //-----------------------------------------------------------------------------
 void CGameUI::OnGameUIHidden()
 {
+#if defined(ANDROID)
+	if ( s_pMobileInput ) s_pMobileInput->SetTouchMode( MOBILE_TOUCH_DISABLED );
+#endif
 	bool bWasActive = m_bActivatedUI;
 	m_bActivatedUI = false;
 
