@@ -41,7 +41,36 @@
             });
         }
     };
-    var session = { game: { mode: 'casual', type: 'classic', mapgroupname: 'mg_active', map: 'de_dust2' }, system: { network: 'offline', access: 'private' }, members: { numPlayers: 1 } };
+    var maps = global.__offlineRetailMaps || [];
+    var config = {gameTypes:{classic:{gameModes:{}},gungame:{gameModes:{}}}, mapgroups:{}};
+    maps.forEach(function (map) {
+        var entries = {}; entries[map] = '';
+        config.mapgroups['mg_' + map] = {nameID:map, maps:entries,
+            icon_image_path:'map_icons/map_icon_' + map, image:'map_icons/screenshots/1080p/' + map};
+    });
+    ['casual','competitive','scrimcomp2v2','deathmatch','armsrace','demolition'].forEach(function (mode) {
+        var groups = {};
+        maps.filter(function (map) { return /^(armsrace|demolition)$/.test(mode) ? /^ar_/.test(map) : /^(de_|cs_)/.test(map); })
+            .forEach(function (map) { groups['mg_' + map] = ''; });
+        config.gameTypes[/^(armsrace|demolition|deathmatch)$/.test(mode)?'gungame':'classic'].gameModes[mode] = {mapgroupsSP:groups, mapgroupsMP:groups};
+    });
+    var firstMap = maps.indexOf('de_dust2') >= 0 ? 'de_dust2' : maps[0] || '';
+    var session = { options:{server:'listen',action:'custommatch'}, game: { mode: 'casual', type: 'classic', mapgroupname: 'mg_' + firstMap, map: firstMap }, system: { network: 'offline', access: 'private' }, members: { numPlayers: 1 } };
+    function consoleCommand(command) {
+        var menu = $.GetContextPanel();
+        while (menu && typeof menu.OfflineConsoleCommand !== 'function') menu = menu.GetParent();
+        if (!menu) { todo('OfflineConsoleCommand.unavailable'); return false; }
+        menu.OfflineConsoleCommand(command);
+        return true;
+    }
+    function launchMap() {
+        var group = config.mapgroups[String(session.game.mapgroupname).split(',')[0]];
+        var map = group ? Object.keys(group.maps)[0] : session.game.map;
+        if (maps.indexOf(map) < 0) { todo('LobbyAPI.missingLocalMap'); return false; }
+        var modes = {casual:[0,0],competitive:[0,1],scrimcomp2v2:[0,2],deathmatch:[1,2],armsrace:[1,0],demolition:[1,1]};
+        var mode = modes[session.game.mode] || modes.casual;
+        return consoleCommand('disconnect; game_type ' + mode[0] + '; game_mode ' + mode[1] + '; mp_warmup_pausetimer 0; mp_warmuptime 5; mp_warmuptime_all_players_connected 0; bot_quota_mode fill; bot_quota 10; map ' + map);
+    }
     var exact = {
         GetLauncherType: 'default', GetXuid: '0', GetName: 'Player', GetMyName: 'Player',
         GetClientLogonFatalError: '', GetMyNotifications: '', GetAssignedCaseDescription: '',
@@ -58,11 +87,39 @@
             if (object[method]) return object[method];
             object[method] = function () {
                 todo(api + '.' + method);
+                if (api === 'GameTypesAPI') {
+                    if (method === 'GetConfig') return config;
+                    if (method === 'GetMapGroupAttribute') {
+                        var group = config.mapgroups[arguments[0]];
+                        return group && group[arguments[1]] || '';
+                    }
+                }
+                if (api === 'LobbyAPI') {
+                    if (method === 'BIsHost' || method === 'IsSessionActive' || method === 'CreateSession') return true;
+                    if (method === 'GetSessionSettings') return session;
+                    if (method === 'StartMatchmaking' || method === 'LaunchTrainingMap') return launchMap();
+                    if (method === 'UpdateSessionSettings') {
+                        var update = arguments[0] && arguments[0].update || {};
+                        var changed = false;
+                        Object.keys(update).forEach(function (section) {
+                            var key = section.toLowerCase();
+                            if (!session[key]) session[key] = {};
+                            Object.keys(update[section]).forEach(function (field) {
+                                if (session[key][field] !== update[section][field]) changed = true;
+                                session[key][field] = update[section][field];
+                            });
+                        });
+                        // Offline sessions always launch a local listen server.
+                        session.options.server = 'listen';
+                        if (changed) $.Schedule(0, function () {
+                            $.DispatchEvent('PanoramaComponent_Lobby_MatchmakingSessionUpdate', 'updated');
+                        });
+                        return;
+                    }
+                }
                 if (api === 'GameInterfaceAPI') {
                     if (method === 'ConsoleCommand') {
-                        var menu = $.GetContextPanel();
-                        while (menu && typeof menu.OfflineConsoleCommand !== 'function') menu = menu.GetParent();
-                        if (menu) menu.OfflineConsoleCommand(String(arguments[0]));
+                        consoleCommand(String(arguments[0]));
                         return;
                     }
                     if (method === 'SetSettingString' || method === 'SetSettingFloat' || method === 'SetSettingInt') { settings[arguments[0]] = arguments[1]; return; }

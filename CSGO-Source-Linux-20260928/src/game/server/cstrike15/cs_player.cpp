@@ -2156,8 +2156,20 @@ static bool UTIL_GiveItemIfSlotMatches( CCSPlayer* pPlayer, const char* weaponNa
 		if ( pItemView && pItemView->IsValid() && pWeaponInfo && pWeaponInfo->GetGearSlot( pItemView ) == slot )
 		{
 			CBaseEntity* result = pPlayer->GiveNamedItem( pItem->GetDefinitionName() );
+			if ( CommandLine()->CheckParm( "-android_weapon_trace" ) != NULL )
+				Msg( "ANDROID_WEAPON_TRACE: give name=%s schema=%s defindex=%d actual_slot=%d wanted_slot=%d result=%s\n",
+					weaponName, pItem->GetDefinitionName(), pItem->GetDefinitionIndex(), pWeaponInfo->GetGearSlot( pItemView ), slot,
+					result ? result->GetClassname() : "<null>" );
 			return ( result != nullptr );
 		}
+		if ( CommandLine()->CheckParm( "-android_weapon_trace" ) != NULL )
+			Msg( "ANDROID_WEAPON_TRACE: reject name=%s itemview=%d weaponinfo=%d actual_slot=%d wanted_slot=%d\n",
+				weaponName, pItemView && pItemView->IsValid(), pWeaponInfo != NULL,
+				pWeaponInfo ? pWeaponInfo->GetGearSlot( pItemView ) : -1, slot );
+	}
+	else if ( CommandLine()->CheckParm( "-android_weapon_trace" ) != NULL )
+	{
+		Msg( "ANDROID_WEAPON_TRACE: schema_missing name=%s definition=%d\n", weaponName ? weaponName : "<null>", pItem != NULL );
 	}
 
 	return false;
@@ -2167,6 +2179,15 @@ void CCSPlayer::GiveDefaultItems()
 {
 	if ( State_Get() != STATE_ACTIVE || m_bIsPlayerGhost == true )
 		return;
+
+	const bool bAndroidWeaponTrace = CommandLine()->CheckParm( "-android_weapon_trace" ) != NULL;
+	if ( bAndroidWeaponTrace )
+	{
+		Msg( "ANDROID_WEAPON_TRACE: begin player=%d team=%d schema_items=%d ct_secondary=%s t_secondary=%s ct_primary=%s t_primary=%s\n",
+			entindex(), GetTeamNumber(), GetItemSchema()->GetItemDefinitionMap().Count(),
+			mp_ct_default_secondary.GetString(), mp_t_default_secondary.GetString(),
+			mp_ct_default_primary.GetString(), mp_t_default_primary.GetString() );
+	}
 
 	GiveDefaultWearables();
 
@@ -2206,7 +2227,7 @@ void CCSPlayer::GiveDefaultItems()
 			CBaseCombatWeapon *knife = Weapon_GetSlot( GEAR_SLOT_KNIFE );	
 			if ( !knife )
 			{
-				GiveNamedItem( "weapon_knife_t" );
+				GiveNamedItem( "weapon_knife" );
 			}
 
 			return;
@@ -2252,7 +2273,8 @@ void CCSPlayer::GiveDefaultItems()
 		}
 	}
 
-	const char *pchTeamKnifeName = GetTeamNumber() == TEAM_TERRORIST ? "weapon_knife_t" : "weapon_knife";
+	// Both teams use the weapon_knife entity; team-specific models/skins come from loadout data.
+	const char *pchTeamKnifeName = "weapon_knife";
 
 	// don't give default items if the player is in a training map or deathmatch- we control weapon giving in the map for training and in DM, the player could get a random weapon
 	if ( CSGameRules()->IsPlayingTraining() || CSGameRules()->IsPlayingGunGameDeathmatch() )
@@ -2381,6 +2403,12 @@ void CCSPlayer::GiveDefaultItems()
 	else if ( GetTeamNumber() == TEAM_TERRORIST )
 		meleeString = mp_t_default_melee.GetString();
 
+	if ( bAndroidWeaponTrace )
+		Msg( "ANDROID_WEAPON_TRACE: defaults melee=%s secondary=%s primary=%s\n",
+			meleeString ? meleeString : "<null>",
+			GetTeamNumber() == TEAM_CT ? mp_ct_default_secondary.GetString() : mp_t_default_secondary.GetString(),
+			GetTeamNumber() == TEAM_CT ? mp_ct_default_primary.GetString() : mp_t_default_primary.GetString() );
+
 	if ( meleeString && *meleeString )
 	{
 		// remove everything in the melee slot
@@ -2443,6 +2471,17 @@ void CCSPlayer::GiveDefaultItems()
 			UTIL_GiveItemIfSlotMatches( this, token, GEAR_SLOT_GRENADES );
 			grenadeString = engine->ParseFile( grenadeString, token, sizeof( token ) );
 		}
+	}
+
+	if ( bAndroidWeaponTrace )
+	{
+		CBaseCombatWeapon *pTraceKnife = Weapon_GetSlot( GEAR_SLOT_KNIFE );
+		CBaseCombatWeapon *pTracePistol = Weapon_GetSlot( GEAR_SLOT_PISTOL );
+		CBaseCombatWeapon *pTraceRifle = Weapon_GetSlot( GEAR_SLOT_RIFLE );
+		Msg( "ANDROID_WEAPON_TRACE: result knife=%s pistol=%s rifle=%s\n",
+			pTraceKnife ? pTraceKnife->GetClassname() : "<none>",
+			pTracePistol ? pTracePistol->GetClassname() : "<none>",
+			pTraceRifle ? pTraceRifle->GetClassname() : "<none>" );
 	}
 
 	if ( Weapon_GetSlot( GEAR_SLOT_PISTOL ) )

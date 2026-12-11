@@ -91,6 +91,8 @@ python3 CSGO-Source-Linux-20260928/scripts/prepare-android-panorama.py \
 
 菜单显示后文字不可见：设备日志显示 31 个字体注册成功，但绘制出现 `skipping run with no font`。Pango 初始化预热先于自定义字体注册，可能缓存空字体集合；Android 字体集合注册后现调用 `pango_fc_font_map_config_changed` 和 `pango_context_changed`，使后续布局重新选择字体。该修复需要新 APK；编译及验包不代表真机文字显示已通过。
 
+开始游戏页面空白的设备日志另定位到 `GameTypesAPI.GetConfig` 未实现，以及大厅设置缺少 `options.server`。资源准备脚本现扫描游戏根下 `maps/*.bsp`，为原版页面生成单地图组和离线模式配置；Lobby fallback 补齐本地房主、设置合并、更新事件，并将开始按钮接到经本地地图白名单校验的 `game_type` / `game_mode` / `map` 命令。当前资源扫描到 33 个 BSP、25 个经典模式地图组。Node 验证原版开始游戏脚本初始化、配置和设置契约、开图命令及无效地图拒绝；真机地图列表、点击开图和地图运行仍待验收。运行 `--retail-fallback-only` 可在新增地图后刷新列表；本次修改共享脚本即可生效，无需重建 APK。
+
 用户报告约 5～6 FPS，具体场景尚未确认。性能基线构建 `5b105f7d866fab276631` 将 HostState 的逐帧日志改为每 5 秒输出一次 `CSGO_PERF` 平均 FPS/毫秒，移除旧 DXVK 不支持的 `dxvk.enableAsync` 配置，改用该后端支持的两个 state-cache 编译线程。共享目录 `csgo/cmdline.txt` 已设置 `render=960x432|-mat_antialias|0|-mat_aaquality|0|+mat_vsync|0|+fps_max|60|+cl_showfps|1`；删除此文件即可撤销这组启动参数。实际交换链尺寸以日志为准。已存的 75% 3D 渲染比例仍会应用；HUD/UI 使用交换链分辨率。Mali 缺少 BC 支持，当前 DXT 解码为 RGBA8 的纹理内存/带宽开销仍待测量。此构建已完成引擎及 APK 验证，但优化后帧率尚未实测；比较社区版本时必须对齐设备、地图、机器人数量、分辨率及画质。不要将已实现的 HUD 面板统一替换为普通 Panel，否则可能造成类型转换错误。
 
 ## 缓存维护

@@ -11,7 +11,7 @@
             </Panel>
         </snippet>
     </snippets>
-    <MobileGameUI class="MobileRoot" oncancel="MobileMenu.Back();" hittest="false">
+    <MobileGameUI class="MobileRoot" oncancel="MobileMenu.Back();">
         <Panel id="MenuShell" class="menu-shell" hittest="true">
             <Image class="menu-backdrop" src="file://{images}/map_icons/screenshots/1080p/de_dust2.png" scaling="stretch-to-cover-preserve-aspect" hittest="false" />
             <Panel class="menu-dimmer" hittest="false" />

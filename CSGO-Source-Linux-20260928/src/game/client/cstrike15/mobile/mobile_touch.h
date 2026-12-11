@@ -1,6 +1,7 @@
 // Deterministic touch ownership and layout geometry, independent of SDL and the engine.
 #pragma once
 #include "inputsystem/mobileinput.h"
+
 #include "mobile_hud.h"
 #include <cmath>
 #include <stdint.h>
@@ -14,8 +15,6 @@ struct Finger { bool active; int64_t id; int control; float x, y; };
 inline float Clamp( float n, float lo, float hi ) { return n < lo ? lo : (n > hi ? hi : n); }
 inline bool Finite( float n ) { return std::isfinite( n ); }
 
-// Team select and the buy menu are in-game Panorama panels. They need clicks,
-// so gameplay must be false or the finger stays a look/move gesture.
 inline MobileTouchMode TouchModeForSession( bool gameplay, bool controlsEnabled )
 {
     if ( !gameplay ) return MOBILE_TOUCH_UI;

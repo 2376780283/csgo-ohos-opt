@@ -8,8 +8,10 @@ import android.graphics.Insets;
 import android.graphics.Rect;
 import android.view.Display;
 import android.view.View;
-import android.view.WindowManager;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
 
@@ -47,8 +49,20 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle state) {
+        // Immersive fullscreen: extend the window under the system bars and the
+        // display cutout. This must happen before super.onCreate() creates the
+        // content view, otherwise the first frame is squeezed by the bars.
+        Window window = getWindow();
+        window.setDecorFitsSystemWindows(false);
+        WindowManager.LayoutParams attributes = window.getAttributes();
+        attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        window.setAttributes(attributes);
+
         super.onCreate(state);
+        hideSystemBars();
         requestHighestRefreshRate();
+
         boolean vulkan = getIntent().getBooleanExtra("vulkan_probe", false);
         if (!BuildConfig.DEBUG || mLayout == null || (!vulkan && !getIntent().getBooleanExtra("graphics_probe", false))) return;
         TextView label = new TextView(this);
@@ -57,6 +71,28 @@ public final class GameActivity extends SDLActivity {
         label.setTextSize(14);
         label.setPadding(24, 120, 24, 16);
         mLayout.addView(label);
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // The system re-shows the bars after a dialog, a background round trip or
+        // a transient swipe; re-hide them whenever the game regains focus.
+        if (hasFocus) hideSystemBars();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        hideSystemBars();
+    }
+
+    private void hideSystemBars() {
+        Window window = getWindow();
+        window.setDecorFitsSystemWindows(false);
+        WindowInsetsController controller = window.getInsetsController();
+        if (controller == null) return;
+        controller.hide(WindowInsets.Type.systemBars());
+        // Swiping from an edge temporarily reveals the bars, then they auto-hide.
+        controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     }
 
     /** Without a window preference the system runs games at its default 60/90 Hz policy. */

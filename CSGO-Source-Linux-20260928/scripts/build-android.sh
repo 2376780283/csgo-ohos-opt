@@ -380,7 +380,8 @@ for name in sorted(local_icons):
     assert icon.attrib.get('viewBox') == '0 0 64 64', name
 for name in ('base.xml', 'menu.xml'):
     ET.parse(assets / name)
-assert ET.parse(assets / 'menu.xml').find("./snippets/snippet[@name='TouchButton']") is not None
+assert ET.parse(assets / 'menu.xml').find("./snippets/snippet[@name='TouchButton']") is None
+assert 'id="TouchControls"' not in (assets / 'menu.xml').read_text()
 for name in stock_icons:
     assert re.fullmatch(r'(equipment|ui)/[a-z0-9_]+', name), name
 # Retail assets live under materials/, although Panorama addresses them via

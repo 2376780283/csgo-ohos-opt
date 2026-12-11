@@ -2,10 +2,11 @@
 #include "panorama/ui_root.h"
 #include "gameui_interface.h"
 #include "mobile_touch.h"
+#include "panorama/controls/image.h"
+#include "panorama/controls/label.h"
 
 class CUserCmd;
 class KeyValues;
-namespace panorama { class CImagePanel; class CLabel; }
 void MobileUIInitialize( CreateInterfaceFn factory );
 bool MobileUIEnabled();
 void MobileUIFrame();
@@ -13,9 +14,6 @@ void MobileUIMove( CUserCmd *cmd );
 unsigned int MobileUIButtons( CUserCmd *cmd );
 void MobileUILoadProgress( float progress, const char *status );
 void MobileUILoadFailure( const char *reason );
-
-// In-game Panorama pointer menus (team select, buy menu) borrow UI clicks.
-// Each open panel adds one; the count returns to game touch at zero.
 void MobileUIAdjustPointerMenu( int delta );
 
 class CMobileGameUI : public CUI_Root, public ICSGOGameUIStateListener
@@ -38,7 +36,6 @@ public:
     void Failure( const char *reason );
     void AdjustPointerMenu( int delta );
     void PrintControls();
-
     void Action( const char *action );
     int GetPage() { return int(m_page); }
     int GetRevision() { return m_revision; }
@@ -69,7 +66,6 @@ public:
     float GetControlOpacity();
     void SetControlSize( float value );
     void SetControlOpacity( float value );
-
 private:
     void SetPage( Page page );
     void UpdateVisibility();
@@ -118,11 +114,11 @@ private:
     int m_map, m_mode, m_bots, m_difficulty, m_team, m_selectedControl;
     bool m_pendingMatch, m_showingScore, m_editorFingerActive, m_playingLastFrame;
     int m_pointerMenus;
+    uint64 m_denyInput;
+    MobileViewport m_gameViewport;
     bool m_editorToolsVisible;
     int64_t m_editorFinger;
     float m_editorX, m_editorY;
-    uint64 m_denyInput;
-    MobileViewport m_gameViewport;
     int m_layoutWindowW, m_layoutWindowH, m_layoutSurfaceW, m_layoutSurfaceH;
     int m_forceControlLayout;
 };

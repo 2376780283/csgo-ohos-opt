@@ -609,9 +609,9 @@ public:
                 }
                 if (!m_uiFingerActive || m_uiFinger!=int64_t(event.tfinger.fingerID)) continue;
                 m_uiX=event.tfinger.x; m_uiY=event.tfinger.y;
-                if (type==MOBILE_TOUCH_UP || type==MOBILE_TOUCH_CANCEL)
+                if (type==MOBILE_TOUCH_CANCEL)
                 {
-                    PostTouchEvent(false,type==MOBILE_TOUCH_CANCEL?-1:m_uiX,type==MOBILE_TOUCH_CANCEL?-1:m_uiY);
+                    PostTouchEvent(false,-1,-1);
                     m_uiFingerActive=false; continue;
                 }
                 int width = 0, height = 0;
@@ -625,6 +625,11 @@ public:
                 move.m_MousePos[1] = int(SDL_lroundf(event.tfinger.y * height * scaleY));
                 move.m_MouseButtonFlags = m_buttons;
                 Post(move);
+                if (type==MOBILE_TOUCH_UP)
+                {
+                    PostTouchEvent(false,m_uiX,m_uiY);
+                    m_uiFingerActive=false;
+                }
                 continue;
             }
             case SDL_EVENT_TEXT_EDITING:
@@ -635,7 +640,7 @@ public:
             {
                 if (event.button.which==SDL_TOUCH_MOUSEID) continue;
 #if !defined(ANDROID)
-                if (m_touchMode==MOBILE_TOUCH_GAME && event.button.button==SDL_BUTTON_LEFT)
+                if ((m_touchMode==MOBILE_TOUCH_GAME || m_touchMode==MOBILE_TOUCH_UI) && event.button.button==SDL_BUTTON_LEFT)
                 {
                     float nx = 0, ny = 0;
                     if (WindowNormalized(event.button.x, event.button.y, nx, ny))
