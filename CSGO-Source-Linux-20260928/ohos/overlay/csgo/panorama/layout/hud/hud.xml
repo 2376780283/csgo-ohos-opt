@@ -2,7 +2,11 @@
 	<styles>
 		<include src="file://{resources}/styles/csgostyles.css" />
 		<include src="file://{resources}/styles/hud/hud.css" />
+		<include src="file://{resources}/styles/hud/touch_controls.css" />
 	</styles>
+	<scripts>
+		<include src="file://{resources}/scripts/hud/touch_controls.js" />
+	</scripts>
 
 	<CSGOHud hittest="false">
 		                                                                           
@@ -107,6 +111,7 @@
 
 		<CSGOHudSpectator id="HudSpectator" />
 		<CSGOHudDemoPlayback id="HudDemoPlayback" />
+		<CSGOTouchHud id="TouchHud" hittest="false" hittestchildren="false" />
 
 		<CSGOHudRosettaSelector id="HudRosettaSelector" />
 		<CSGOMapOverview id="MapOverview"/>

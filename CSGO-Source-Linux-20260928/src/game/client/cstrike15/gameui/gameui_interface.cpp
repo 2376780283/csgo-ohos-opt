@@ -100,6 +100,7 @@
 static IMobileInputSource *s_pMobileInput = NULL;
 #endif
 #include "panorama/hud/csgo_hud.h"
+#include "panorama/hud/csgo_touch_hud.h"
 #include "panorama/ui_popup_manager.h"
 #include "panorama/csgo_dialog_variable_handlers.h"
 #include "panorama/csgo_loadingscreen.h"
@@ -294,6 +295,7 @@ void CGameUI::Initialize( CreateInterfaceFn factory )
 #if defined(ANDROID)
 	ILauncherMgr *launcher = static_cast<ILauncherMgr *>( factory( SDLMGR_INTERFACE_VERSION, NULL ) );
 	s_pMobileInput = launcher ? static_cast<IMobileInputSource *>( launcher->QueryInterface( MOBILE_INPUT_INTERFACE_VERSION ) ) : NULL;
+	MobileTouchInitialize( factory );
 #endif
 	MEM_ALLOC_CREDIT();
 	ConnectTier1Libraries( &factory, 1 );

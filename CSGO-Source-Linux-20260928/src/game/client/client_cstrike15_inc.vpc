@@ -729,6 +729,8 @@ $Project "$PROJNAME"
 				{
 					$File "cstrike15/panorama/hud/csgo_hud.cpp"
 					$File "cstrike15/panorama/hud/csgo_hud.h"
+					$File "cstrike15/panorama/hud/csgo_touch_hud.cpp" [$ANDROIDALL]
+					$File "cstrike15/panorama/hud/csgo_touch_hud.h" [$ANDROIDALL]
 					$File "cstrike15/panorama/hud/csgo_hudautodisconnect.cpp"
 					$File "cstrike15/panorama/hud/csgo_hudautodisconnect.h"
 					$File "cstrike15/panorama/hud/csgo_hudchat.cpp"

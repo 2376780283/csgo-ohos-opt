@@ -1,0 +1,9 @@
+<root>
+    <styles>
+        <include src="file://{resources}/styles/hud/touch_controls.css" />
+    </styles>
+    <Panel id="TouchControls" class="touch-hud-root" hittest="false" hittestchildren="false" />
+    <scripts>
+        <include src="file://{resources}/scripts/hud/touch_controls.js" />
+    </scripts>
+</root>

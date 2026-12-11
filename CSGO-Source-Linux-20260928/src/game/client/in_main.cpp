@@ -41,6 +41,9 @@
 #include "../panorama/csgo_buymenu.h"
 #include "../panorama/csgo_mapoverview.h"
 #include "gameui_interface.h"
+#if defined( ANDROID ) && defined( CSTRIKE_CLIENT_DLL )
+#include "cstrike15/panorama/hud/csgo_touch_hud.h"
+#endif
 #endif
 
 
@@ -1547,6 +1550,14 @@ void CInput::CreateMove ( int sequence_number, float input_sample_frametime, boo
 	// Use new view angles if alive, otherwise user last angles we stored off.
 	VectorCopy( viewangles, cmd->viewangles );
 	VectorCopy( viewangles, GetPerUser( nSlot ).m_angPreviousViewAngles );
+
+#if defined( ANDROID ) && defined( CSTRIKE_CLIENT_DLL )
+	MobileTouchMove( cmd );
+#endif
+
+#if defined( ANDROID ) && defined( CSTRIKE_CLIENT_DLL )
+	cmd->buttons |= MobileTouchButtons();
+#endif
 
 	// Let the move manager override anything it wants to.
 	if ( GetClientMode()->CreateMove( input_sample_frametime, cmd ) )

@@ -6,6 +6,7 @@
 #include "cbase.h"
 #include "hudelement.h"
 #include "csgo_hud.h"
+#include "csgo_touch_hud.h"
 #include "csgo_hudradar.h"
 #include "csgo_huduniquealerts.h"
 #include "csgo_hudradio.h"
@@ -177,6 +178,7 @@ void CCSGO_Hud::UpdateVisibility()
 void CCSGO_Hud::Update( void )
 {
 	UpdateVisibility();
+	MobileTouchFrame();
 
 	IUIWindow *pWindow = GetParentWindow();
 	if ( pWindow && pWindow->BIsVisible() )
