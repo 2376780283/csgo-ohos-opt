@@ -116,6 +116,38 @@ CI 使用 Ubuntu 24.04 x86_64、官方 NDK r28c，恢复仓库依赖后重建宿
 
 成功时上传各配置的 APK，失败时也尝试上传诊断日志和测试程序。所有 Actions artifacts 设置 `retention-days: 1`，由 GitHub 在保留期到期后清理。源码仓库中的依赖快照不受 artifact 保留期影响。首次远端运行曾因 protobuf configure 的 Termux 绝对解释器路径失败；现已修正源码并用显式 Bash 配置宿主 protoc，配置/编译日志也随诊断上传。后续 CI 已通过 protoc 和移动端宿主测试，依次暴露 DXVK 缺 glslangValidator、GLib 缺 Python packaging；workflow 已补 glslang-tools、packaging 和 Fontconfig 所需的宿主 gperf。客户端所需 bzip2_client.a 已接入 engine-deps，使用仓库源码和 NDK 构建。当前已知完整构建阻塞仍会使 CI 如实失败。
 
+## 本地离线账户
+
+沿用原版玩家卡右侧“编辑社区资料”操作，不新增侧栏或通用玩家卡按钮。本地 ID 与 Steam 身份隔离，不代表 Steam/GC 登录、好友或在线库存。
+
+- 昵称受引擎 userinfo 缓冲区限制：1～63 个 UTF-8 字节，例如最多 21 个常见汉字；拒绝非法 UTF-8、控制字符、`=` 和全 ASCII 空格。不是“63 个 Unicode 字符”。保存与加载共用原生校验，弹窗按相同字节规则预检。
+- 配置读取丢弃超长整行；ID 只接受 `local-` 加 16 位小写十六进制，旧固定默认 ID/无效 ID 走迁移；头像仅接受安全的 PNG/VTF 文件名。缺失图片回退仍需设备验收。
+- 回归：`node CSGO-Source-Linux-20260928/scripts/test-offline-profile.js`（需 clang++，测试真实 JS 保存入口与原生校验），以及 `node CSGO-Source-Linux-20260928/scripts/test-offline-session.js`。这些不是设备渲染或文件持久化端到端测试。
+- 本轮 release engine/native 构建成功，APK：`CSGO-Source-Linux-20260928/runtime/android/release/csgo-android-release.apk`；SHA-256：`3a37f5ec5a01aa941e1c13d216c068ef2afd5140469771d1b2d78354a8ce6a03`（包含下述地图内触控修复）。
+- 外部 Panorama 已另行同步；安装 APK 后还必须完整退出并重启游戏。设备待验收：原按钮可见/点击、弹窗关闭上下文后存活、PNG/VTF 显示、取消/保存/重启、离线地图昵称头像一致性。首次配置写入失败及损坏文件恢复的全面持久化测试仍未完成。
+
+## 地图内 Panorama 触控
+
+修复 `9e57244b` 的三处问题：触摸模式不再仅依据 `IsInGame()`，而结合 GameUI 状态及 Panorama 鼠标捕获标志，在选队/购买/暂停等菜单期间切 UI，隐藏触控 HUD 并清空移动/攻击状态；每帧对输入源幂等同步，避免暂停返回后停在 DISABLED。touch 布局使用无 ID 根节点和真实 `TouchControls` 子节点，加载失败会警告并禁用游戏热区；脚本仅在 touch 布局中运行，安装器移除旧外层重复 include。摇杆在每批触点事件后更新，包含按下、移动、释放和重置。
+
+回归命令：`python3 CSGO-Source-Linux-20260928/scripts/test-panorama-touch.py`。覆盖真实原生方法体的菜单模式切换、外部 DISABLED 恢复、摇杆更新/释放、多指移动加开火和切菜单清理；检查布局根节点、真实 JS 的七个控件创建，以及安装器升级/重复执行稳定性。宿主测试和 release engine/native 构建通过，外部 Panorama 已同步；不代表设备验收已完成。
+
+触控 review 后，Label 改为内容高度并在按钮内水平/垂直居中；ESC 不再只执行绑定的 cancelselect，而明确调用 gameui_activate 打开游戏暂停 UI。新增独立 LMB/RMB（主攻击/副攻击，不是菜单鼠标事件注入），可编辑位置；与 FIRE/ALT 共用按住计数，松开一个别名不会中断另一个仍按住的按钮。编辑工具在视觉层级和命中顺序上优先，避免被拖动后的游戏按钮遮挡。回归覆盖 ESC 命令、左右键共享释放和工具重叠命中；实机文字居中、ESC 暂停和副攻击效果仍待验收。
+
+新增 ESC、CTRL、B、C、Q、U、TAB、T、L、M：B 沿用原购买按钮；CTRL 按住蹲下；其他键（除 ESC）读取当前键位绑定。无绑定时分别回退到 cancelselect、buymenu、radio3、lastinv、messagemode2、+showscores、+spray_menu、teammenu；L 无原版默认动作，未绑定时不执行命令。Tab/T 及其他 `+` 绑定保存对应释放命令，松手/取消/重置时释放；菜单切换先停止移动、攻击和蹲下。U 仅触发队伍聊天入口，不代表手机软键盘或在线聊天已验收。
+
+设备日志确认过一次“按钮不可见但原生热区可操作”：`touch_controls.js` 调用未导出的 `GameInterfaceAPI.GetSettingInt`，在首次布局尺寸设置前抛异常。已改为 `Number(GetSettingString(...))`，并在 JS 回归中移除虚构的 GetSettingInt mock，覆盖首次尺寸/位置、编辑状态切换及拖动位置刷新。修正脚本已同步外部 Panorama；此修正不改原生库，无需因它重新安装 APK，但必须完整重启游戏。实机恢复显示仍需验收。
+
+另增数字 `1～8` 触摸键，优先使用当前数字键绑定，未绑定时执行 `slot1～slot8`。数字键支持位置编辑；其配置追加在旧布局后，不改变旧按键位置索引。新增按键、命中范围和默认槽位命令已通过宿主回归，实际换武器/道具仍待设备验收。
+
+触控编辑遵循 `../source-engine/game/client/touch.cpp` 的 EditEvent 交互：在编辑模式中点按选中控件，第一指拖动位置，第二指在屏幕任意位置拖动以改宽高；松手后按 50 列网格和当前屏幕宽高比吸附。坐标与尺寸分别由归档设置 `cl_touch_layout`、`cl_touch_sizes` 保存，显示矩形和原生命中区域读取同一组值。`CANCEL` 和离开游戏模式会恢复进入编辑前的坐标、尺寸；`RESET` 清除坐标及尺寸配置回到默认；`SAVE` 通过 `host_writeconfig` 持久化。最小尺寸为两格。宿主回归覆盖单指移动、双指缩放、吸附、尺寸持久化、默认尺寸回退和命中区域。
+
+触控编辑遵循 `../source-engine/game/client/touch.cpp` 的 EditEvent 交互：在编辑模式中点按选中控件，第一指拖动位置，第二指在屏幕任意位置拖动以改宽高；松手后按 50 列网格和当前屏幕宽高比吸附。坐标与尺寸分别由归档设置 `cl_touch_layout`、`cl_touch_sizes` 保存，显示矩形和原生命中区域读取同一组值。`CANCEL` 和离开游戏模式会恢复进入编辑前的坐标、尺寸；`RESET` 清除坐标及尺寸配置回到默认；`SAVE` 通过 `host_writeconfig` 持久化。重置标志确保 JS 在空设置时立刻重绘默认值；最小尺寸为两格。宿主回归覆盖单指移动、双指缩放、吸附、尺寸持久化、默认尺寸/位置恢复和命中区域。
+
+右上角 `EDIT` 进入布局编辑模式，拖动各游戏按键或摇杆；编辑期间不产生游戏动作。`SAVE` 通过归档 cvar `cl_touch_layout` 与 `host_writeconfig` 保存；`RESET` 恢复默认布局，仍需 SAVE 确认；`CANCEL` 或切离游戏模式放弃本轮编辑。位置使用归一化坐标并限制在屏幕内，视觉与原生命中区域共同读取此配置。编辑工具本身固定在顶部以免拖丢。编辑位置、保存后重启及不同分辨率的实机效果待验收。
+
+设备必须安装新版 APK 并完整退出重启，依次验证选队点击、全部触控区域显示、移动/拖视角/开火并行、购买菜单点击及关闭、暂停菜单点击及返回。确认触摸 UI 不会让角色移动或开火，松开摇杆立即停止；检查新日志中不再出现 `touch_controls.xml` 解析错误。
+
 ## 验证与设备
 
 ```bash

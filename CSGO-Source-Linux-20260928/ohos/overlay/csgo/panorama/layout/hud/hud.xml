@@ -4,9 +4,6 @@
 		<include src="file://{resources}/styles/hud/hud.css" />
 		<include src="file://{resources}/styles/hud/touch_controls.css" />
 	</styles>
-	<scripts>
-		<include src="file://{resources}/scripts/hud/touch_controls.js" />
-	</scripts>
 
 	<CSGOHud hittest="false">
 		                                                                           
