@@ -1354,13 +1354,27 @@ var Scoreboard = ( function()
 						return;
 
 					         
-					if ( GameStateAPI.IsXuidValid( oPlayer.m_xuid ) )
+					var offlineLocal = typeof OfflineProfileAPI !== 'undefined' &&
+						typeof OfflineProfileAPI.IsLocalPlayerRow === 'function' &&
+						OfflineProfileAPI.IsLocalPlayerRow( oPlayer.m_xuid );
+					if ( offlineLocal )
 					{
+						elAvatarImage.steamid = 'local';
+						elAvatarImage.m_offlineLocal = true;
+					}
+					else if ( GameStateAPI.IsXuidValid( oPlayer.m_xuid ) )
+					{
+						elAvatarImage.m_offlineLocal = false;
 						if ( elAvatarImage.steamid !== oPlayer.m_xuid )
 							elAvatarImage.steamid = oPlayer.m_xuid;
 					}
 					else
 					{
+						if ( elAvatarImage.m_offlineLocal )
+						{
+							elAvatarImage.steamid = '0';
+							elAvatarImage.m_offlineLocal = false;
+						}
 						var team = GameStateAPI.GetPlayerTeamName( oPlayer.m_xuid );
 
 						                               

@@ -269,7 +269,7 @@
 			
 			</Panel>
 			
-		</Panel>>
+		</Panel>
 
 		                                                                   
 		<CSGOPopupManager id="PopupManager" onpopupsdismissed="" />
@@ -279,5 +279,6 @@
 
 		                                                                                                             
 		<Panel id="SteamNotificationsPlaceholder" hittest="false" />
+
 	</CSGOMainMenu>
 </root>

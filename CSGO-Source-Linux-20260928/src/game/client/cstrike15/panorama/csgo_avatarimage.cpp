@@ -8,6 +8,7 @@
 #include "clientsteamcontext.h"
 #include "panorama/uijsregistration.h"
 #include "gameui_util.h"
+#include "uicomponents/uicomponent_offlineprofile.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
@@ -42,6 +43,7 @@ CCSGO_AvatarImage::CCSGO_AvatarImage(panorama::CPanel2D *pParent, const char *pc
 	RegisterEventHandlerOnPanel( ImageLoaded(), m_pAvatarImage->UIPanel(), this, &CCSGO_AvatarImage::OnImageLoaded );
 
 	m_pAvatarLoaded = nullptr;
+	m_bOfflineLocalAvatar = false;
 	m_bAvatarPreloaded = false;
 	m_bNotifyAvatarLoaded = false;
 
@@ -101,9 +103,20 @@ CCSGO_AvatarImage::ImageDataInMemory_t::~ImageDataInMemory_t()
 //-----------------------------------------------------------------------------
 // Purpose: Triggers loading and displaying a friend's avatar
 //-----------------------------------------------------------------------------
+void CCSGO_AvatarImage::SetOfflineLocalAvatar()
+{
+	if ( m_steamID.IsValid() ) g_AvatarImageMgr.RemoveAvatarImagePanel( m_steamID, this );
+	m_steamID = CSteamID();
+	m_bOfflineLocalAvatar = true;
+	ClearAvatar();
+	LoadAvatarInternal();
+}
+
 bool CCSGO_AvatarImage::SetSteamID(const CSteamID &steamID)
 {
-	if (m_steamID == steamID)
+	const bool wasOfflineLocal = m_bOfflineLocalAvatar;
+	m_bOfflineLocalAvatar = false;
+	if (m_steamID == steamID && !wasOfflineLocal)
 	{
 		if (m_bNotifyAvatarLoaded)
 		{
@@ -175,6 +188,11 @@ bool CCSGO_AvatarImage::BSetProperty(CPanoramaSymbol symName, const char *pchVal
 
 	if (symName == k_symSteamID)
 	{
+		if ( !V_stricmp( pchValue, "local" ) && getenv( "CSGO_OFFLINE_PROFILE_DIR" ) )
+		{
+			SetOfflineLocalAvatar();
+			return true;
+		}
 		CSteamID steamID;
 		if (!V_stricmp(pchValue, "local"))
 			steamID = ClientSteamContext().GetLocalPlayerSteamID();
@@ -186,6 +204,11 @@ bool CCSGO_AvatarImage::BSetProperty(CPanoramaSymbol symName, const char *pchVal
 	}
 	else if (symName == k_symAccountID)
 	{
+		if ( !V_stricmp( pchValue, "local" ) && getenv( "CSGO_OFFLINE_PROFILE_DIR" ) )
+		{
+			SetOfflineLocalAvatar();
+			return true;
+		}
 		uint32 unAccountID = 0;
 		if (!V_stricmp(pchValue, "local"))
 			unAccountID = ClientSteamContext().GetLocalPlayerSteamID().GetAccountID();
@@ -239,6 +262,11 @@ CUtlString CCSGO_AvatarImage::JSGetSteamID() const
 
 void CCSGO_AvatarImage::JSSetSteamID( CUtlString steamID )
 {
+	if ( getenv( "CSGO_OFFLINE_PROFILE_DIR" ) && ( steamID == "local" || steamID == CUiComponent_OfflineProfile::GetInstance()->LocalAccountIdValue() ) )
+	{
+		SetOfflineLocalAvatar();
+		return;
+	}
 	XUID xuid = ConvertToUint64( steamID.String() );
 	SetSteamID( CSteamID( xuid ) );
 }
@@ -252,11 +280,17 @@ CUtlString CCSGO_AvatarImage::JSGetAccountID() const
 
 void CCSGO_AvatarImage::JSSetAccountID( CUtlString accountID )
 {
+	if ( accountID == "local" && getenv( "CSGO_OFFLINE_PROFILE_DIR" ) )
+	{
+		SetOfflineLocalAvatar();
+		return;
+	}
 	SetAccountID((uint32)V_atoui64(accountID.String()));
 }
 
 void CCSGO_AvatarImage::Paint()
 {
+	if ( m_bOfflineLocalAvatar ) { BaseClass::Paint(); return; }
 	if ( !m_pAvatarLoaded && !BIsTransparent() && BIsVisible() )
 		LoadAvatarInternal();
 	else if (!m_bAvatarPreloaded)
@@ -318,6 +352,7 @@ bool CCSGO_AvatarImage::EventReloadImages()
 //-----------------------------------------------------------------------------
 void CCSGO_AvatarImage::PreloadAvatarInSteam()
 {
+	if ( m_bOfflineLocalAvatar ) return;
 	// Just doing the request here causes us to pre-load into system memory in Steam, which we want so we can draw 
 	// fast with our delayed gpu texture load.
 	GetSteamImage();
@@ -422,6 +457,13 @@ bool Helper_ShouldBlockAvatar( const CSteamID& steamID )
 //-----------------------------------------------------------------------------
 void CCSGO_AvatarImage::LoadAvatarInternal( ImageDataInMemory_t *pImageDataInMemory )
 {
+	if ( m_bOfflineLocalAvatar )
+	{
+		CUiComponent_OfflineProfile *profile = CUiComponent_OfflineProfile::GetInstance();
+		const char *url = profile->AvatarPreviewValue( profile->AvatarIdValue() );
+		m_pAvatarImage->SetImageJS( url[0] ? url : "file://{images}/icons/ui/player.svg" );
+		return;
+	}
 	if ( Helper_ShouldBlockAvatar( m_steamID ) )
 	{
 		// Just use a default if we're hiding avatar images

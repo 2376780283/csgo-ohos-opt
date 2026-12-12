@@ -5,6 +5,7 @@
 	</styles>
 	<scripts>
 		<include src="file://{resources}/scripts/context_menus/context_menu_playercard.js" />
+		<include src="file://{resources}/scripts/offline_profile_menu.js" />
 	</scripts>
 	
 	<Panel class="ContextMenuPlayerCard" onload="contextmenuPlayerCard.Init()" acceptsfocus="true"  useglobalcontext="true">

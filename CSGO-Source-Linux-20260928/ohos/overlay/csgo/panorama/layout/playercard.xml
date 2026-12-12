@@ -54,7 +54,7 @@
 							<CarouselNav carouselid="FlairCarousel" />
 						</Panel>
 					</Panel>
-				</Panel>	
+				</Panel>
 			</Panel>
 			<Panel id="JsPlayerTeam" class="player-card-team hidden">
 				<Image class="player-card-team__icon" id="JsTeamIcon" src=""/>

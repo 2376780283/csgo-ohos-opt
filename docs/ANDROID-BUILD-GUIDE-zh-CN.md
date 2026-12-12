@@ -122,9 +122,11 @@ CI 使用 Ubuntu 24.04 x86_64、官方 NDK r28c，恢复仓库依赖后重建宿
 
 - 昵称受引擎 userinfo 缓冲区限制：1～63 个 UTF-8 字节，例如最多 21 个常见汉字；拒绝非法 UTF-8、控制字符、`=` 和全 ASCII 空格。不是“63 个 Unicode 字符”。保存与加载共用原生校验，弹窗按相同字节规则预检。
 - 配置读取丢弃超长整行；ID 只接受 `local-` 加 16 位小写十六进制，旧固定默认 ID/无效 ID 走迁移；头像仅接受安全的 PNG/VTF 文件名。缺失图片回退仍需设备验收。
-- 回归：`node CSGO-Source-Linux-20260928/scripts/test-offline-profile.js`（需 clang++，测试真实 JS 保存入口与原生校验），以及 `node CSGO-Source-Linux-20260928/scripts/test-offline-session.js`。这些不是设备渲染或文件持久化端到端测试。
-- 本轮 release engine/native 构建成功，APK：`CSGO-Source-Linux-20260928/runtime/android/release/csgo-android-release.apk`；SHA-256：`3a37f5ec5a01aa941e1c13d216c068ef2afd5140469771d1b2d78354a8ce6a03`（包含下述地图内触控修复）。
-- 外部 Panorama 已另行同步；安装 APK 后还必须完整退出并重启游戏。设备待验收：原按钮可见/点击、弹窗关闭上下文后存活、PNG/VTF 显示、取消/保存/重启、离线地图昵称头像一致性。首次配置写入失败及损坏文件恢复的全面持久化测试仍未完成。
+- 回归：`node CSGO-Source-Linux-20260928/scripts/test-offline-profile.js`（需支持 C++17 的 clang++，执行真实 JS 保存入口、原生校验及提取的原生 Load/Save/SaveProfile 方法），以及 `node CSGO-Source-Linux-20260928/scripts/test-offline-session.js`。文件回归覆盖首次创建多级目录、昵称/头像/ID 重载、临时路径不可写时旧文件保留及内存回滚、无效 ID 迁移、危险头像和超长行拒绝、目录删除后重新保存；引擎与文件系统目录服务使用宿主替身，不代表设备端到端验收。
+- 账户保存会创建目标目录；原版“编辑社区资料”的可见性判断同时接受本地账户 ID，避免 Steam 自身判断隐藏本地入口。JS 回归已覆盖本地卡、Steam 自身及其他玩家卡的入口判断。
+- 原生 `OfflineProfileAPI.GetLicenseType()` 在 `CSGO_OFFLINE_PROFILE_DIR` 非空时返回 UI 兼容状态 `purchased`，否则返回空字符串；缺失原生 MyPersona 时由兼容脚本转发。此状态不提供 Steam/GC 服务。回归执行原版 `LicenseUtil`，覆盖离线状态通过、空状态仍受限制、旧 APK 缺少方法时安全回退、已有 MyPersona 保留。
+- 最新 release engine/native 构建通过，APK：`CSGO-Source-Linux-20260928/runtime/android/release/csgo-android-release.apk`；SHA-256：`24cabf06ba266e8eb9650ce1e8794d25f29139e660e03b69305755a4bb909b74`。APK 签名、对齐和原生依赖检查通过；这不代表真机账户流程验收通过。
+- 外部 Panorama 已另行同步；安装 APK 后还必须完整退出并重启游戏。设备待验收：原按钮可见/点击、弹窗关闭上下文后存活、PNG/VTF 显示、取消/保存/重启、离线地图昵称头像一致性。宿主文件回归通过；设备写入失败、权限变化及真实进程重启恢复仍待验收。
 
 ## 地图内 Panorama 触控
 

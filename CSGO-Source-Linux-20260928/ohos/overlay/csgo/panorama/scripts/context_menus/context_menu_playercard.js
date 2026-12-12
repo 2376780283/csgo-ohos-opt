@@ -256,7 +256,7 @@ var contextmenuPlayerCard = ( function (){
 			name: 'editprofile',
 			icon: 'edit',
 			AvailableForItem: function ( id ) {
-				return _IsSelf( id );
+				return _IsSelf( id ) || ( typeof OfflineProfileMenu !== 'undefined' && OfflineProfileMenu.IsLocalProfileCard( id ) );
 			},
 			OnSelected:  function ( id ) {
 				var appID = SteamOverlayAPI.GetAppID();
@@ -421,7 +421,10 @@ var contextmenuPlayerCard = ( function (){
 
 					$.CreatePanel( 'Image', elEntryBtn, entry.name, { src: 'file://{images}/icons/ui/' + entry.icon + '.svg' } );
 
-					elEntryBtn.SetPanelEvent( 'onactivate', entry.OnSelected.bind( this, xuid, type ) );
+					var onSelected = entry.OnSelected;
+					if ( entry.name === 'editprofile' && typeof OfflineProfileMenu !== 'undefined' && OfflineProfileMenu.IsLocalProfileCard( xuid ) )
+						onSelected = function () { OfflineProfileMenu.Open(); $.DispatchEvent( 'ContextMenuEvent', '' ); };
+					elEntryBtn.SetPanelEvent( 'onactivate', onSelected.bind( this, xuid, type ) );
 
 					          
 					var OnMouseOver = function ()

@@ -1,0 +1,34 @@
+<root>
+	<styles>
+		<include src="file://{resources}/styles/csgostyles.css" />
+		<include src="file://{resources}/styles/popups/popups_shared.css" />
+		<include src="file://{resources}/styles/offline_profile_menu.css" />
+	</styles>
+	<scripts>
+		<include src="file://{resources}/scripts/offline_profile_menu.js" />
+	</scripts>
+	<Panel class="PopupPanel offline-profile-popup" popupbackground="blur" useglobalcontext="true" onload="OfflineProfileMenu.InitPopup()" oncancel="$.DispatchEvent( 'UIPopupButtonClicked', '' );">
+		<Panel class="offline-profile-popup__header">
+			<Label class="offline-profile-popup__eyebrow" text="PLAYER PROFILE" />
+			<Label class="offline-profile-popup__title" text="LOCAL IDENTITY" />
+		</Panel>
+		<Panel class="offline-profile-popup__body">
+			<Panel class="offline-profile-popup__preview-block">
+				<Image id="OfflineProfilePreview" class="offline-profile-popup__preview" src="file://{images}/icons/ui/player.svg" />
+				<Label id="OfflineProfilePopupName" class="offline-profile-popup__preview-name" text="Local Player" />
+			</Panel>
+			<Panel class="offline-profile-popup__form">
+				<Label class="offline-profile-popup__label" text="PLAYER NAME" />
+				<TextEntry id="OfflineProfileName" class="offline-profile-editor__entry" maxchars="63" />
+				<Label class="offline-profile-popup__label" text="AVATAR · VGUI/LOGO" />
+				<Label id="OfflineProfileGridStatus" class="offline-profile-popup__status" text="Scanning local avatar files..." />
+				<Panel id="OfflineProfileGrid" class="offline-profile-popup__grid" />
+			</Panel>
+		</Panel>
+		<Label id="OfflineProfileStatus" class="offline-profile-popup__status" text="Changes are stored on this device." />
+		<Panel class="offline-profile-popup__actions">
+			<Button class="offline-profile-popup__cancel" onactivate="$.DispatchEvent( 'UIPopupButtonClicked', '' );"><Label text="CANCEL" /></Button>
+			<Button class="offline-profile-editor__save" onactivate="OfflineProfileMenu.SavePopup()"><Label text="SAVE PROFILE" /></Button>
+		</Panel>
+	</Panel>
+</root>

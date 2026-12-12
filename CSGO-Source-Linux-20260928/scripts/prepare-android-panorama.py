@@ -26,18 +26,15 @@ def install_touch_hud(game):
     updated = data
     if b'touch_controls.css' not in updated:
         updated = re.sub(rb'(</styles>)', lambda match: b'<include src="file://{resources}/styles/hud/touch_controls.css" />' + match.group(1), updated, count=1)
-    if b'touch_controls.js' not in updated:
-        include = b'<include src="file://{resources}/scripts/hud/touch_controls.js" />'
-        if b'<scripts>' in updated:
-            updated = re.sub(rb'(</scripts>)', lambda match: include + match.group(1), updated, count=1)
-        else:
-            updated = re.sub(rb'(<CSGOHud\b[^>]*>)', lambda match: b'<scripts>' + include + b'</scripts>' + match.group(1), updated, count=1)
+    # The touch layout owns this script. Running it in the outer HUD context
+    # either finds no root or initializes the same controls a second time.
+    updated = re.sub(rb'<include\s+src="file://\{resources\}/scripts/hud/touch_controls\.js"\s*/>', b'', updated)
     if b'<CSGOTouchHud id="TouchHud"' not in updated:
         updated = re.sub(rb'(</CSGOHud>)', lambda match: b'<CSGOTouchHud id="TouchHud" hittest="false" hittestchildren="false" />' + match.group(1), updated, count=1)
     if updated == data:
         print('Android Panorama touch HUD is already installed.')
     else:
-        if b'<CSGOHud' not in updated or b'touch_controls.css' not in updated or b'touch_controls.js' not in updated:
+        if b'<CSGOHud' not in updated or b'touch_controls.css' not in updated or b'<CSGOTouchHud id="TouchHud"' not in updated:
             raise ValueError('Could not inject touch HUD resources into ' + str(hud))
         backup = game / 'panorama-before-touch-hud' / 'layout/hud/hud.xml'
         backup.parent.mkdir(parents=True, exist_ok=True)
@@ -125,25 +122,83 @@ def repair_hud(game):
 
 
 def install_retail_fallback(game):
-    """Prepend fallback bindings before retail scripts in every panel context."""
+    """Install offline API fallbacks and the visible local profile editor."""
     import json
     root = game / 'panorama'
-    apis = set()
+    apis = {'UiToolkitAPI'}
     for path in root.rglob('*'):
-        if path.suffix in ('.js', '.xml'):
+        if path.suffix in ('.js', '.xml') and path.name != 'android_retail_fallback.js':
             apis.update(re.findall(r'\b([A-Za-z]\w*API)\s*\.', path.read_text(errors='replace')))
+    source_root = Path(__file__).resolve().parents[1] / 'ohos/overlay/csgo/panorama'
+    for relative in ('scripts/offline_profile_menu.js', 'layout/popups/popup_offline_profile.xml'):
+        apis.update(re.findall(r'\b([A-Za-z]\w*API)\s*\.', (source_root / relative).read_text()))
     template = Path(__file__).resolve().parent / 'android_retail_fallback.js'
     fallback = root / 'scripts/android_retail_fallback.js'
     maps = sorted(p.stem for p in (game / 'maps').glob('*.bsp') if re.fullmatch(r'[A-Za-z0-9_]+', p.stem))
     fallback.write_text('this.__offlineRetailAPIs = ' + json.dumps(sorted(apis)) + ';\n' + 'this.__offlineRetailMaps = ' + json.dumps(maps) + ';\n' + template.read_text())
     menu = root / 'layout/mainmenu.xml'
     menu_data = menu.read_bytes()
+    source_root = Path(__file__).resolve().parents[1] / 'ohos/overlay/csgo/panorama'
+    shutil.copy2(source_root / 'scripts/mainmenu_play.js', root / 'scripts/mainmenu_play.js')
+    scoreboard = root / 'scripts/scoreboard.js'
+    if scoreboard.exists():
+        data = scoreboard.read_text()
+        source = (source_root / 'scripts/scoreboard.js').read_text()
+        # Update only the avatar identity block, retaining the user's retail script.
+        pattern = r"\t+if \( GameStateAPI\.IsXuidValid\( oPlayer\.m_xuid \) \).*?(?=\t+var elPlayerColor = elAvatarImage)"
+        replacement = re.search(r"\t+var offlineLocal = typeof OfflineProfileAPI.*?(?=\t+var elPlayerColor = elAvatarImage)", source, re.S)
+        if 'var offlineLocal = typeof OfflineProfileAPI' not in data and replacement:
+            updated, count = re.subn(pattern, lambda _: replacement.group(0), data, count=1, flags=re.S)
+            if count:
+                saved = game / 'panorama-before-retail-fallback/scripts/scoreboard.js'
+                if not saved.exists():
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(scoreboard, saved)
+                scoreboard.write_text(updated)
+    profile_script_source = source_root / 'scripts/offline_profile_menu.js'
+    profile_style_source = source_root / 'styles/offline_profile_menu.css'
+    profile_popup_source = source_root / 'layout/popups/popup_offline_profile.xml'
+    context_card = root / 'layout/context_menus/context_menu_playercard.xml'
+    context_script = root / 'scripts/context_menus/context_menu_playercard.js'
+    if context_card.exists():
+        card_data = context_card.read_bytes()
+        if b'offline_profile_menu.js' not in card_data:
+            card_data = re.sub(rb'(</scripts>)', b'<include src="file://{resources}/scripts/offline_profile_menu.js" /></scripts>', card_data, count=1)
+        context_card.write_bytes(card_data)
+    if context_script.exists():
+        # This script contains only retail player-card actions plus the local edit
+        # route; install its tracked source so upgrades replace earlier injections cleanly.
+        shutil.copy2(source_root / 'scripts/context_menus/context_menu_playercard.js', context_script)
+    playercard_path = root / 'layout/playercard.xml'
+    if playercard_path.exists():
+        playercard_data = playercard_path.read_bytes()
+        playercard_data = re.sub(rb'<Button\b[^>]*id="OfflineProfileEditButton"[^>]*>.*?</Button>', b'', playercard_data, flags=re.S)
+        playercard_data = re.sub(rb'<include\b[^>]*offline_profile_menu\.js[^>]*/>', b'', playercard_data)
+        playercard_path.write_bytes(playercard_data)
+        playercard_css = root / 'styles/playercard.css'
+        if playercard_css.exists():
+            css_data = playercard_css.read_bytes()
+            css_data = re.sub(rb'\.player-card-edit-button(?:__icon)?(?:\s*:[^{]+)?\s*\{[^}]*\}', b'', css_data)
+            css_data = re.sub(rb'\.player-card-edit-button:hover\s+\.player-card-edit-button__icon\s*\{[^}]*\}', b'', css_data)
+            playercard_css.write_bytes(css_data)
+    menu_data = re.sub(rb'<include\b[^>]*offline_profile_menu\.css[^>]*/>', b'', menu_data)
+    menu_data = re.sub(rb'<include\b[^>]*offline_profile_menu\.js[^>]*/>', b'', menu_data)
+    # Migrate both earlier profile entries without replacing the retail layout.
+    menu_data = re.sub(rb'<Panel\b[^>]*id="OfflineProfileEditor"[^>]*>.*?</Panel>', b'', menu_data, flags=re.S)
+    menu_data = re.sub(rb'<Button\b[^>]*id="MainMenuNavBarProfile"[^>]*>.*?</Button>', b'', menu_data, flags=re.S)
+    menu_data = re.sub(rb'<Button\b[^>]*id="OfflineProfileSidebarButton"[^>]*>.*?</Button>', b'', menu_data, flags=re.S)
     menu_updated = re.sub(rb'(</?)(CSGOChat)(?=[\s/>])', rb'\1Panel', menu_data)
-    if menu_updated != menu_data:
+    (root / 'scripts').mkdir(parents=True, exist_ok=True)
+    (root / 'styles').mkdir(parents=True, exist_ok=True)
+    (root / 'layout/popups').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(profile_script_source, root / 'scripts/offline_profile_menu.js')
+    shutil.copy2(profile_style_source, root / 'styles/offline_profile_menu.css')
+    shutil.copy2(profile_popup_source, root / 'layout/popups/popup_offline_profile.xml')
+    (root / 'layout/popups/popup_offline_profile.xml').write_bytes(re.sub(rb'<scripts>', b'<scripts><include src="file://{resources}/scripts/android_retail_fallback.js" />', (root / 'layout/popups/popup_offline_profile.xml').read_bytes(), count=1))
+    if menu_updated != menu.read_bytes():
         saved = game / 'panorama-mainmenu-before-chat-fallback.xml'
-        if saved.exists():
-            raise ValueError('Chat fallback backup already exists: ' + str(saved))
-        shutil.copy2(menu, saved)
+        if not saved.exists():
+            shutil.copy2(menu, saved)
         menu.write_bytes(menu_updated)
     include = b'<include src="file://{resources}/scripts/android_retail_fallback.js" />'
     backup_root = game / 'panorama-before-retail-fallback'
@@ -157,10 +212,9 @@ def install_retail_fallback(game):
             updated = re.sub(rb'(<root[^>]*>)', rb'\1<scripts>' + include + b'</scripts>', data, count=1)
         if updated != data:
             backup = backup_root / path.relative_to(root)
-            if backup.exists():
-                raise ValueError('Retail fallback backup already exists: ' + str(backup))
-            backup.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, backup)
+            if not backup.exists():
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, backup)
             path.write_bytes(updated)
             changed += 1
     print(f'Retail fallback: {len(apis)} API names, {changed} layouts updated; online services remain TODO.')

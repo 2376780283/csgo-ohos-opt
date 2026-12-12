@@ -507,6 +507,15 @@ var PlayMenu = ( function()
 			}
 		}
 
+		if ( LobbyAPI.GetOfflineSessionState && m_serverSetting === 'listen' )
+		{
+			// Explicitly select the activated tile: native radio state may still be stale here.
+			_GetMapListForServerTypeAndGameMode( m_activeMapGroupSelectionPanelID ).forEach( function( tile )
+			{
+				tile.checked = tile === mapgroupButton;
+			} );
+		}
+
 		if ( _CheckContainerHasAnyChildChecked( _GetMapListForServerTypeAndGameMode( m_activeMapGroupSelectionPanelID )) )
 		{ 
 			_ApplySessionSettings();

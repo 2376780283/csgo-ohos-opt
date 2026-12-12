@@ -33,6 +33,7 @@ class CUiComponent_GameState : public CUiComponentGlobalInstanceHelper< CUiCompo
 	UI_COMPONENT_DECLARE_GLOBAL_INSTANCE_ONLY( CUiComponent_GameState );
 
 public:
+	bool IsOfflineLocalPlayerRow( const char *xuid );
 
 	enum PlayerStatus
 	{

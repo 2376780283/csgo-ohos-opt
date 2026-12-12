@@ -59,6 +59,7 @@ public:
 	void UnloadImages();
 
 private:
+	void SetOfflineLocalAvatar();
 	void ClearAvatar();
 	void PreloadAvatarInSteam();
 	panorama::IImageSource *GetSteamImage();
@@ -78,6 +79,7 @@ private:
 
 	CSteamID m_steamID;
 	panorama::IImageSource *m_pAvatarLoaded;
+	bool m_bOfflineLocalAvatar;
 	bool m_bAvatarPreloaded;
 	bool m_bNotifyAvatarLoaded;
 	panorama::CImagePanel *m_pAvatarImage;

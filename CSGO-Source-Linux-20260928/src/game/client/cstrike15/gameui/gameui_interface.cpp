@@ -84,6 +84,7 @@
 #include "uicomponents/uicomponent_gamestate.h"
 #include "uicomponents/uicomponent_uitoolkit.h"
 #include "uicomponents/uicomponent_gameinterface.h"
+#include "uicomponents/uicomponent_offlineprofile.h"
 //#include "uicomponents/uicomponent_lobby.h"
 
 #include "panorama/controls/panel2d.h"
@@ -418,6 +419,8 @@ void CGameUI::Initialize( CreateInterfaceFn factory )
 //		m_arrUiComponents.AddToTail( CUiComponent_MatchStats::GetInstance() );
 #ifdef PANORAMA_ENABLE
 		m_arrUiComponents.AddToTail( CUiComponent_GameInterface::GetInstance() );
+		m_arrUiComponents.AddToTail( CUiComponent_OfflineProfile::GetInstance() );
+		CUiComponent_OfflineProfile::GetInstance()->ApplyLocalPlayerName();
 		if ( m_bPanoramaEnabled )
 		{
 			m_arrUiComponents.AddToTail( CUiComponent_UiToolkit::GetInstance() );
@@ -873,6 +876,9 @@ void CGameUI::Shutdown()
 //-----------------------------------------------------------------------------
 void CGameUI::ActivateGameUI()
 {
+#ifdef PANORAMA_ENABLE
+	CUiComponent_OfflineProfile::GetInstance()->ApplyLocalPlayerName();
+#endif
 	engine->ExecuteClientCmd("gameui_activate");
 	// Lock the UI to a particular player
 	SetGameUIActiveSplitScreenPlayerSlot( engine->GetActiveSplitScreenPlayerSlot() );

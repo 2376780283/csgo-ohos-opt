@@ -731,6 +731,7 @@ $Project "$PROJNAME"
 					$File "cstrike15/panorama/hud/csgo_hud.h"
 					$File "cstrike15/panorama/hud/csgo_touch_hud.cpp" [$ANDROIDALL]
 					$File "cstrike15/panorama/hud/csgo_touch_hud.h" [$ANDROIDALL]
+					$File "cstrike15/panorama/hud/touch_hud_controls.h" [$ANDROIDALL]
 					$File "cstrike15/panorama/hud/csgo_hudautodisconnect.cpp"
 					$File "cstrike15/panorama/hud/csgo_hudautodisconnect.h"
 					$File "cstrike15/panorama/hud/csgo_hudchat.cpp"
@@ -924,6 +925,9 @@ $Project "$PROJNAME"
 				$File	"cstrike15/uicomponents/uicomponent_options.h" 
 				$File	"cstrike15/uicomponents/uicomponent_settings.h" 
 				$File	"cstrike15/uicomponents/uicomponent_settings.cpp" 
+				$File	"cstrike15/uicomponents/uicomponent_offlineprofile.cpp" [$PANORAMA_ENABLE]
+				$File	"cstrike15/uicomponents/uicomponent_offlineprofile.h" [$PANORAMA_ENABLE]
+				$File	"cstrike15/uicomponents/offlineprofile_validation.h" [$PANORAMA_ENABLE]
 
 				// Panorama only Ui Components
 				$File	"cstrike15/uicomponents/uicomponent_gamestate.cpp" [$PANORAMA_ENABLE]

@@ -455,6 +455,7 @@ void initializePaths(bool sourceResources) {
     // Limit state-cache compiler workers to leave CPU time for the game.
     setenv("DXVK_CONFIG", "dxvk.numCompilerThreads = 2", 1); // fps_max is controlled by the in-game settings.
     setenv("USRLOCALCSGO", (fs::path(ResourceRoot()) / "csgo/local").c_str(), 1);
+    setenv("CSGO_OFFLINE_PROFILE_DIR", logs.c_str(), 1);
     if (chdir(ResourceRoot()) != 0) throw std::runtime_error("Cannot enter game resource directory");
     log("SOURCE_RESOURCE_ROOT: %s", ResourceRoot());
 }

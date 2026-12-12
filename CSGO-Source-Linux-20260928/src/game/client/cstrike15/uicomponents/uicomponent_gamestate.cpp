@@ -506,6 +506,20 @@ bool CUiComponent_GameState::IsXuidValid( char const* szXuid )
 }
 
 
+bool CUiComponent_GameState::IsOfflineLocalPlayerRow( const char *szXuid )
+{
+	if ( !getenv( "CSGO_OFFLINE_PROFILE_DIR" ) || !szXuid || !szXuid[0] || !GetGameState() || engine->IsPlayingDemo() || engine->IsHLTV() ) return false;
+	C_CSPlayer *local = C_CSPlayer::GetLocalCSPlayer();
+	if ( !local ) return false;
+	for ( const char *p = szXuid; *p; ++p ) if ( *p < '0' || *p > '9' ) return false;
+	const uint64 xuid = Q_atoi64( szXuid );
+	if ( !xuid || GetExtraState()->GetXuid( local->entindex() ) != xuid ) return false;
+	// A shared or missing identifier must never make another row inherit the local avatar.
+	for ( int i = 1; i <= MAX_PLAYERS; ++i )
+		if ( i != local->entindex() && GetExtraState()->GetXuid( i ) == xuid ) return false;
+	return true;
+}
+
 int CUiComponent_GameState::GetPlayerIndex( char const* szXuid )
 {
 	if ( !GetGameState() )
